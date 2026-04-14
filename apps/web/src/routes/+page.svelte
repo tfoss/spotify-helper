@@ -7,6 +7,9 @@
 	let initError = $state<string | null>(null);
 	let showWipeConfirm = $state(false);
 
+	// Layout already calls authStore.initialize() — calling it again here is
+	// safe because initialize() is guarded against concurrent calls (returns
+	// the same promise). We await it to know when the spinner should stop.
 	onMount(async () => {
 		try {
 			await authStore.initialize();

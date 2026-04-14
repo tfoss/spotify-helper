@@ -27,6 +27,8 @@ function createAuthStore() {
 	const { subscribe, set, update } = writable<AuthState>(initialState);
 
 	let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+	let initPromise: Promise<void> | null = null;
+	let refreshInFlight: Promise<void> | null = null;
 
 	function clearRefreshTimer(): void {
 		if (refreshTimer !== null) {
@@ -151,78 +153,90 @@ function createAuthStore() {
 	 * - On 401 specifically: retries exactly once before treating as a 4xx logout.
 	 */
 	async function refreshAccessToken(isRetry: boolean = false): Promise<void> {
+		// Guard against concurrent refresh calls — Spotify may rotate the
+		// refresh token, so a second concurrent request with the old token
+		// can get a 4xx which triggers logout and wipes the token.
+		if (!isRetry && refreshInFlight) return refreshInFlight;
+
 		const refreshToken = getRefreshToken();
 		if (!refreshToken) {
 			logout();
 			return;
 		}
 
-		// Separate the network fetch from HTTP status handling so we can distinguish
-		// a rejected Promise (network error) from a resolved Response with a 4xx/5xx code.
-		let response: Response;
-		try {
-			response = await fetch(`${config.authWorkerUrl}/refresh`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ refresh_token: refreshToken })
+		const work = (async () => {
+			let response: Response;
+			try {
+				response = await fetch(`${config.authWorkerUrl}/refresh`, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ refresh_token: refreshToken })
+				});
+			} catch (_err) {
+				// Network error (worker unreachable, DNS failure, etc.) — preserve the
+				// refresh token so the user is not forced to re-login on the next load.
+				update((s) => ({
+					...s,
+					isAuthenticated: false,
+					accessToken: null,
+					expiresAt: null,
+					error: 'Could not refresh token — will retry on next page load'
+				}));
+				return;
+			}
+
+			// 401: retry exactly once — the worker may have just rotated its signing key.
+			if (response.status === 401 && !isRetry) {
+				await refreshAccessToken(true);
+				return;
+			}
+
+			// 4xx: the refresh token is genuinely invalid — clear storage and force re-login.
+			if (response.status >= 400 && response.status < 500) {
+				logout();
+				return;
+			}
+
+			// 5xx: server-side error — preserve the token and let the user retry later.
+			if (!response.ok) {
+				update((s) => ({
+					...s,
+					isAuthenticated: false,
+					accessToken: null,
+					expiresAt: null,
+					error: 'Could not refresh token — will retry on next page load'
+				}));
+				return;
+			}
+
+			const data = (await response.json()) as {
+				access_token: string;
+				refresh_token?: string;
+				expires_in: number;
+			};
+
+			const expiresAt = Date.now() + data.expires_in * 1000;
+
+			if (data.refresh_token) {
+				storeRefreshToken(data.refresh_token);
+			}
+
+			set({
+				isAuthenticated: true,
+				accessToken: data.access_token,
+				expiresAt,
+				error: null
 			});
-		} catch (_err) {
-			// Network error (worker unreachable, DNS failure, etc.) — preserve the
-			// refresh token so the user is not forced to re-login on the next load.
-			update((s) => ({
-				...s,
-				isAuthenticated: false,
-				accessToken: null,
-				expiresAt: null,
-				error: 'Could not refresh token — will retry on next page load'
-			}));
-			return;
+
+			scheduleRefresh(expiresAt);
+		})();
+
+		if (!isRetry) {
+			refreshInFlight = work;
+			work.finally(() => { refreshInFlight = null; });
 		}
 
-		// 401: retry exactly once — the worker may have just rotated its signing key.
-		if (response.status === 401 && !isRetry) {
-			await refreshAccessToken(true);
-			return;
-		}
-
-		// 4xx: the refresh token is genuinely invalid — clear storage and force re-login.
-		if (response.status >= 400 && response.status < 500) {
-			logout();
-			return;
-		}
-
-		// 5xx: server-side error — preserve the token and let the user retry later.
-		if (!response.ok) {
-			update((s) => ({
-				...s,
-				isAuthenticated: false,
-				accessToken: null,
-				expiresAt: null,
-				error: 'Could not refresh token — will retry on next page load'
-			}));
-			return;
-		}
-
-		const data = (await response.json()) as {
-			access_token: string;
-			refresh_token?: string;
-			expires_in: number;
-		};
-
-		const expiresAt = Date.now() + data.expires_in * 1000;
-
-		if (data.refresh_token) {
-			storeRefreshToken(data.refresh_token);
-		}
-
-		set({
-			isAuthenticated: true,
-			accessToken: data.access_token,
-			expiresAt,
-			error: null
-		});
-
-		scheduleRefresh(expiresAt);
+		return work;
 	}
 
 	/**
@@ -236,12 +250,18 @@ function createAuthStore() {
 
 	/**
 	 * Initialize auth state from stored refresh token (call on app startup).
+	 * Guarded against concurrent calls — multiple callers share the same promise.
 	 */
 	async function initialize(): Promise<void> {
+		if (initPromise) return initPromise;
+
 		const refreshToken = getRefreshToken();
-		if (refreshToken) {
-			await refreshAccessToken();
-		}
+		if (!refreshToken) return;
+
+		initPromise = refreshAccessToken().finally(() => {
+			initPromise = null;
+		});
+		return initPromise;
 	}
 
 	return {
