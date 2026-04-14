@@ -262,11 +262,16 @@ async function interceptSpotifyTopArtists(
 
 test.describe('Chart axis rendering', () => {
 	const SEEDED_ARTISTS = [
-		{ id: 'a-beirut', name: 'Beirut', popularity: 72 },
-		{ id: 'a-tomwaits', name: 'Tom Waits', popularity: 68 },
-		{ id: 'a-radiohead', name: 'Radiohead', popularity: 85 },
-		{ id: 'a-portishead', name: 'Portishead', popularity: 63 },
-		{ id: 'a-nickcave', name: 'Nick Cave', popularity: 70 },
+		{ id: 'a-radiohead', name: 'Radiohead', popularity: 88 },
+		{ id: 'a-portishead', name: 'Portishead', popularity: 75 },
+		{ id: 'a-beirut', name: 'Beirut', popularity: 68 },
+		{ id: 'a-nickcave', name: 'Nick Cave & the Bad Seeds', popularity: 66 },
+		{ id: 'a-tomwaits', name: 'Tom Waits', popularity: 64 },
+		{ id: 'a-gorillaz', name: 'Gorillaz', popularity: 85 },
+		{ id: 'a-tameimpala', name: 'Tame Impala', popularity: 84 },
+		{ id: 'a-daftpunk', name: 'Daft Punk', popularity: 87 },
+		{ id: 'a-thekillers', name: 'The Killers', popularity: 81 },
+		{ id: 'a-lorde', name: 'Lorde', popularity: 77 },
 	];
 
 	test.beforeEach(async ({ page }) => {
