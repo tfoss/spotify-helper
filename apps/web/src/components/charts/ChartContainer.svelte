@@ -15,7 +15,7 @@
 	}
 </script>
 
-<div class="rounded-xl border border-gray-700 bg-gray-900 p-4">
+<div class="chart-container rounded-xl border border-gray-700 bg-gray-900 p-4">
 	<div class="mb-3 flex items-center justify-between">
 		<h3 class="text-lg font-semibold text-white">{config.title}</h3>
 		{#if config.data.length > 0}
@@ -44,3 +44,15 @@
 		{/if}
 	{/if}
 </div>
+
+<style>
+	/* Force LayerCake's SVG to allow axis labels to render outside bounds */
+	:global(.chart-container svg) {
+		overflow: visible !important;
+	}
+	/* Ensure axis tick/label text is readable (kill LayerChart default stroke) */
+	:global(.chart-container svg text) {
+		stroke: none !important;
+		stroke-width: 0 !important;
+	}
+</style>

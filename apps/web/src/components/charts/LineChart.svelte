@@ -16,18 +16,28 @@
 		return label.length > max ? label.slice(0, max - 1) + '…' : label;
 	}
 
-	// LayerChart applies default classes `stroke-surface-100 [stroke-width:2px]`
-	// to all tick/label Text components. Fix: use the `classes` prop on each Axis
-	// so tailwind-merge supersedes the defaults via `stroke-none [stroke-width:0px]`.
-	const axisClasses = { tickLabel: 'stroke-none [stroke-width:0px]', label: 'stroke-none [stroke-width:0px]' };
+	// Three-layer fix for axis label visibility (same approach as BarChart):
+	// 1. Inline style on tickLabelProps/labelProps — specificity (1,0,0)
+	// 2. classes prop with Tailwind arbitrary properties
+	// 3. :global CSS with !important below
+	const TICK_STYLE = 'stroke: none; stroke-width: 0; fill: #9ca3af;';
+	const LABEL_STYLE = 'stroke: none; stroke-width: 0; fill: #d1d5db;';
+	const axisClasses = {
+		tickLabel: '[stroke:none] [stroke-width:0]',
+		label: '[stroke:none] [stroke-width:0]',
+	};
 
 	const tickLabelProps = {
 		fill: '#9ca3af',
+		strokeWidth: 0,
 		'font-size': 12,
+		style: TICK_STYLE,
 	};
 	const labelProps = {
 		fill: '#d1d5db',
+		strokeWidth: 0,
 		'font-size': 13,
+		style: LABEL_STYLE,
 	};
 	const ruleProps = { stroke: '#374151' };
 	const gridProps = { stroke: '#1f2937' };
@@ -36,8 +46,9 @@
 {#if data.length === 0}
 	<p class="py-10 text-center text-sm text-gray-500">No data available</p>
 {:else}
-	<div class="h-72 w-full">
-		<Chart {data} x="label" y="value" {xScale} {yScale} padding={{ left: 56, bottom: 64, top: 8, right: 8 }}>
+	<!-- overflow-visible prevents clipping rotated bottom-axis labels -->
+	<div class="h-72 w-full overflow-visible">
+		<Chart {data} x="label" y="value" {xScale} {yScale} padding={{ left: 72, bottom: 72, top: 8, right: 8 }}>
 			<Svg>
 				<Axis
 					placement="left"
@@ -53,11 +64,11 @@
 					label={config.xLabel}
 					rule={ruleProps}
 					format={(v: string) => truncate(v)}
-					tickLabelProps={{ ...tickLabelProps, rotate: -35, textAnchor: 'end' }}
+					tickLabelProps={{ ...tickLabelProps, rotate: -35, textAnchor: 'end', style: TICK_STYLE }}
 					{labelProps}
 					classes={axisClasses}
 				/>
-				<Spline class="stroke-green-400 stroke-2" fill="none" />
+				<Spline class="stroke-green-400 stroke-2" fill="transparent" />
 			</Svg>
 		</Chart>
 	</div>
