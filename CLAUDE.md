@@ -31,7 +31,18 @@ These rules override any conflicting defaults. Follow them exactly:
 - **Unit tests for functions**: Each function gets unit tests covering normal cases, edge cases, and error cases.
 - **Integration tests for composition**: Test that composed functions work together correctly.
 - **Tests are documentation**: Write tests that clearly demonstrate expected behavior and serve as usage examples.
-- **Run tests before committing**: Always verify all tests pass before creating a commit.
+- **Run ALL tests before committing**: Always verify **both** unit tests AND Playwright E2E tests pass before creating a commit. No exceptions.
+  - Unit tests: `cd apps/web && npx vitest run`
+  - Playwright E2E tests: `cd apps/web && npx playwright test`
+  - If **any** test fails, the commit MUST NOT proceed. Fix the issue first.
+
+### Test Failure Policy — MANDATORY
+- **When a test fails, fix the code, not the test.** The default assumption is that the test is correct and the code is broken.
+- **Never skip, disable, or delete a failing test** to unblock a commit.
+- **Never mark a bead as closed** if related tests are failing.
+- **Adjusting a test is the rare exception**, not the rule. If you believe a test itself is wrong (not the code), **stop and ask the user** before modifying the test. Do not make this decision autonomously.
+- **Playwright visual regression tests** exist to catch broken charts, garbled labels, layout issues, and rendering problems. A screenshot diff failure means the UI is broken — fix the UI, don't update the baseline.
+- **If you cannot fix a failing test**, create a bead for it, leave the test in place (failing), and inform the user. Do not work around it silently.
 
 ### Documentation
 - **Docstrings on all public functions**: Describe what the function does, its parameters, return values, and any exceptions.
@@ -116,9 +127,13 @@ If `PROJECT.md` does not exist, ask the user to describe the project before begi
 2. **Create a feature branch** from `main`.
 3. **Write tests** for the new functionality.
 4. **Implement** the solution with small, composable functions.
-5. **Run all tests** and ensure they pass.
-6. **Commit** with a clear message referencing the bead.
-7. **Push** the branch to the remote.
+5. **Run ALL tests** and ensure they pass — this is a hard gate:
+   - `cd apps/web && npx vitest run` (unit tests)
+   - `cd apps/web && npx playwright test` (E2E / visual regression)
+   - **Both must pass with zero failures before proceeding to step 6.**
+6. **If any test fails**, fix the code (see Test Failure Policy above). Do not commit with failing tests.
+7. **Commit** with a clear message referencing the bead.
+8. **Push** the branch to the remote.
 
 ## Agent Commit Policy
 

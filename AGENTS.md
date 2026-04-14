@@ -212,8 +212,12 @@ dcg explain "git reset --hard"    # Detailed decision trace
 1. Create a feature branch: `git checkout -b feature/<bead-id>-<short-description>`
 2. Write tests first when practical.
 3. Implement in small, composable functions (see CLAUDE.md for code style).
-4. Run tests before committing.
-5. Commit frequently with clear messages referencing the bead ID.
+4. **Run ALL tests before committing — hard gate, no exceptions:**
+   - `cd apps/web && npx vitest run` (unit tests)
+   - `cd apps/web && npx playwright test` (E2E / visual regression)
+   - **Both must pass with zero failures.** Do not commit, close beads, or push with any test failing.
+5. **If a test fails, fix the code** — not the test. See CLAUDE.md "Test Failure Policy" for details. If you believe the test itself is wrong, stop and ask the user before modifying it.
+6. Commit frequently with clear messages referencing the bead ID.
 
 ## Communication Protocol
 
@@ -226,7 +230,7 @@ Use Agent Mail for all inter-agent communication:
 
 ## Completing Tasks
 
-1. Ensure all tests pass.
+1. Ensure **all** tests pass — both `vitest run` (unit) and `playwright test` (E2E). Zero failures required.
 2. Release your file reservations.
 3. Close the bead: `br close <id>`
 4. Sync beads to JSONL: `br sync --flush-only`
