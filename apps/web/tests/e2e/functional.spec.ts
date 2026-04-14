@@ -381,7 +381,7 @@ test.describe('Chart axis rendering', () => {
 		expect(seenNames.length).toBeGreaterThan(0);
 	});
 
-	test('Test D: axis labels are spread across the chart (not bunched at one position)', async ({ page }) => {
+	test('Test D: x-axis tick labels are distributed across chart width', async ({ page }) => {
 		await page.goto('/');
 		await page.waitForLoadState('networkidle');
 		await page.getByRole('link', { name: 'Analytics' }).first().click();
@@ -392,26 +392,37 @@ test.describe('Chart axis rendering', () => {
 			{ timeout: 15000 },
 		);
 
-		// Collect bounding-box x positions for all chart text labels.
-		// Correctly positioned labels span the width of the chart.
-		// Garbled labels (the blob in screenshots) are all at the same x≈0.
-		const labelPositions = await page.evaluate(() => {
+		// Only check x-axis tick labels (bottom half of SVG), not y-axis
+		// labels or axis titles like "Artist" / "Popularity".
+		const result = await page.evaluate(() => {
 			const chartSvg = document.querySelector('svg.layercake-layout-svg');
-			if (!chartSvg) return [];
+			if (!chartSvg) return null;
+
+			const svgRect = chartSvg.getBoundingClientRect();
+			const svgMidY = svgRect.top + svgRect.height / 2;
+			const svgWidth = svgRect.width;
+
 			const texts = Array.from(chartSvg.querySelectorAll('text'));
-			return texts
+			const bottomLabels = texts
 				.map((t) => {
 					const rect = t.getBoundingClientRect();
-					return { x: rect.x, text: (t.textContent ?? '').trim().substring(0, 20) };
+					return { x: rect.x - svgRect.left, y: rect.top, text: (t.textContent ?? '').trim() };
 				})
-				.filter((t) => t.text.length > 0);
+				.filter((t) => t.text.length > 0 && t.y > svgMidY);
+
+			if (bottomLabels.length === 0) return { labelCount: 0, spreadRatio: 0 };
+
+			const xValues = bottomLabels.map((l) => l.x);
+			const xSpread = Math.max(...xValues) - Math.min(...xValues);
+			const spreadRatio = svgWidth > 0 ? xSpread / svgWidth : 0;
+
+			return { labelCount: bottomLabels.length, spreadRatio };
 		});
 
-		expect(labelPositions.length).toBeGreaterThanOrEqual(3);
-
-		const xValues = labelPositions.map((p) => p.x);
-		const xSpread = Math.max(...xValues) - Math.min(...xValues);
-		expect(xSpread).toBeGreaterThan(100);
+		expect(result).not.toBeNull();
+		expect(result!.labelCount).toBeGreaterThanOrEqual(3);
+		// X-axis tick labels should span at least 60% of the chart width
+		expect(result!.spreadRatio).toBeGreaterThan(0.6);
 	});
 });
 

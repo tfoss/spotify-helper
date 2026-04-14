@@ -239,34 +239,43 @@ test.describe('Chart visual regression', () => {
 		expect(blackFillCount).toBe(0);
 	});
 
-	test('X-axis labels are spatially distributed (not bunched in one spot)', async ({ page }) => {
+	test('X-axis tick labels are distributed across the chart width', async ({ page }) => {
 		await page.goto('/analytics');
 		await page.waitForLoadState('networkidle');
 
 		await waitForChartText(page);
 
-		// Get the bounding box of each bottom-axis text label. If labels
-		// are correctly positioned, they should span a range of x-coordinates
-		// across the chart. If they're all bunched at x≈0 (the garbled blob),
-		// the spread will be near zero.
-		const labelPositions = await page.evaluate(() => {
+		// Only check x-axis tick labels: those in the bottom half of the SVG.
+		// Excludes y-axis labels, axis titles ("Artist", "Popularity"), etc.
+		const result = await page.evaluate(() => {
 			const chartSvg = document.querySelector('svg.layercake-layout-svg');
-			if (!chartSvg) return [];
+			if (!chartSvg) return null;
+
+			const svgRect = chartSvg.getBoundingClientRect();
+			const svgMidY = svgRect.top + svgRect.height / 2;
+			const svgWidth = svgRect.width;
+
 			const texts = Array.from(chartSvg.querySelectorAll('text'));
-			return texts
+			const bottomLabels = texts
 				.map((t) => {
 					const rect = t.getBoundingClientRect();
-					return { x: rect.x, y: rect.y, text: (t.textContent ?? '').trim().substring(0, 20) };
+					return { x: rect.x - svgRect.left, y: rect.top, text: (t.textContent ?? '').trim() };
 				})
-				.filter((t) => t.text.length > 0);
+				.filter((t) => t.text.length > 0 && t.y > svgMidY);
+
+			if (bottomLabels.length === 0) return { labelCount: 0, spreadRatio: 0 };
+
+			const xValues = bottomLabels.map((l) => l.x);
+			const xSpread = Math.max(...xValues) - Math.min(...xValues);
+			const spreadRatio = svgWidth > 0 ? xSpread / svgWidth : 0;
+
+			return { labelCount: bottomLabels.length, spreadRatio };
 		});
 
-		expect(labelPositions.length).toBeGreaterThanOrEqual(3);
-
-		// Check that labels span a meaningful horizontal range (at least 100px)
-		const xValues = labelPositions.map((p) => p.x);
-		const xSpread = Math.max(...xValues) - Math.min(...xValues);
-		expect(xSpread).toBeGreaterThan(100);
+		expect(result).not.toBeNull();
+		expect(result!.labelCount).toBeGreaterThanOrEqual(3);
+		// X-axis tick labels should span at least 60% of the chart width
+		expect(result!.spreadRatio).toBeGreaterThan(0.6);
 	});
 
 	test('SVG axis labels are not clipped (overflow-visible applied)', async ({ page }) => {
