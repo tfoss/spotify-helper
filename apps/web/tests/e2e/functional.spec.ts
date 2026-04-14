@@ -375,6 +375,39 @@ test.describe('Chart axis rendering', () => {
 
 		expect(seenNames.length).toBeGreaterThan(0);
 	});
+
+	test('Test D: axis labels are spread across the chart (not bunched at one position)', async ({ page }) => {
+		await page.goto('/');
+		await page.waitForLoadState('networkidle');
+		await page.getByRole('link', { name: 'Analytics' }).first().click();
+		await page.waitForLoadState('networkidle');
+
+		await page.waitForFunction(
+			() => document.querySelectorAll('svg text').length >= 3,
+			{ timeout: 15000 },
+		);
+
+		// Collect bounding-box x positions for all chart text labels.
+		// Correctly positioned labels span the width of the chart.
+		// Garbled labels (the blob in screenshots) are all at the same x≈0.
+		const labelPositions = await page.evaluate(() => {
+			const chartSvg = document.querySelector('svg.layercake-layout-svg');
+			if (!chartSvg) return [];
+			const texts = Array.from(chartSvg.querySelectorAll('text'));
+			return texts
+				.map((t) => {
+					const rect = t.getBoundingClientRect();
+					return { x: rect.x, text: (t.textContent ?? '').trim().substring(0, 20) };
+				})
+				.filter((t) => t.text.length > 0);
+		});
+
+		expect(labelPositions.length).toBeGreaterThanOrEqual(3);
+
+		const xValues = labelPositions.map((p) => p.x);
+		const xSpread = Math.max(...xValues) - Math.min(...xValues);
+		expect(xSpread).toBeGreaterThan(100);
+	});
 });
 
 // ---------------------------------------------------------------------------

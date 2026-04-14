@@ -204,6 +204,36 @@ test.describe('Chart visual regression', () => {
 		expect(blackFillCount).toBe(0);
 	});
 
+	test('X-axis labels are spatially distributed (not bunched in one spot)', async ({ page }) => {
+		await page.goto('/analytics');
+		await page.waitForLoadState('networkidle');
+
+		await waitForChartText(page);
+
+		// Get the bounding box of each bottom-axis text label. If labels
+		// are correctly positioned, they should span a range of x-coordinates
+		// across the chart. If they're all bunched at x≈0 (the garbled blob),
+		// the spread will be near zero.
+		const labelPositions = await page.evaluate(() => {
+			const chartSvg = document.querySelector('svg.layercake-layout-svg');
+			if (!chartSvg) return [];
+			const texts = Array.from(chartSvg.querySelectorAll('text'));
+			return texts
+				.map((t) => {
+					const rect = t.getBoundingClientRect();
+					return { x: rect.x, y: rect.y, text: (t.textContent ?? '').trim().substring(0, 20) };
+				})
+				.filter((t) => t.text.length > 0);
+		});
+
+		expect(labelPositions.length).toBeGreaterThanOrEqual(3);
+
+		// Check that labels span a meaningful horizontal range (at least 100px)
+		const xValues = labelPositions.map((p) => p.x);
+		const xSpread = Math.max(...xValues) - Math.min(...xValues);
+		expect(xSpread).toBeGreaterThan(100);
+	});
+
 	test('SVG axis labels are not clipped (overflow-visible applied)', async ({ page }) => {
 		await page.goto('/analytics');
 		await page.waitForLoadState('networkidle');
