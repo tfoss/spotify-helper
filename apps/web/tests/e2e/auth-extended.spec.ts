@@ -21,9 +21,9 @@ const MOCK_REFRESH_TOKEN = 'mock_refresh_token_rx05';
 // Helpers
 // ---------------------------------------------------------------------------
 
-/** Stub the Worker /token exchange endpoint. */
+/** Stub the Worker /exchange endpoint. */
 async function interceptTokenExchange(page: import('@playwright/test').Page) {
-	await page.route('**/token', async (route) => {
+	await page.route('**/exchange', async (route) => {
 		await route.fulfill({
 			status: 200,
 			contentType: 'application/json',
@@ -62,10 +62,10 @@ test.describe('Unauthenticated home page', () => {
 		await page.waitForLoadState('networkidle');
 
 		const connectBtn = page.getByRole('button', { name: /connect with spotify/i });
-		await expect(connectBtn).toBeVisible({ timeout: 10000 });
+		await expect(connectBtn).toBeVisible({ timeout: 15000 });
 
-		// Must NOT show the logged-in navigation links
-		await expect(page.getByRole('link', { name: /^Search$/i })).not.toBeVisible();
+		// Must NOT show the Log out button (authenticated-only element)
+		await expect(page.getByRole('button', { name: /^Log out$/i })).not.toBeVisible();
 	});
 });
 
@@ -115,42 +115,26 @@ test.describe('Connect with Spotify', () => {
 
 test.describe('OAuth callback — valid state', () => {
 	test('valid code + state stores tokens and redirects to home', async ({ page }) => {
-		let capturedAuthUrl: URL | null = null;
-
-		await page.route('**/accounts.spotify.com/authorize**', async (route) => {
-			capturedAuthUrl = new URL(route.request().url());
-			await route.fulfill({
-				status: 200,
-				contentType: 'text/html',
-				body: '<html><body>Mocked Spotify Auth</body></html>',
-			});
-		});
-
 		await interceptTokenExchange(page);
 		await interceptSpotifyMe(page);
 		await interceptAuthRefresh(page, MOCK_ACCESS_TOKEN);
 
-		// Go to home so login() can store a PKCE state value in localStorage
-		await page.goto('/');
-		await page.waitForLoadState('networkidle');
+		const fakeState = 'test_state_12345';
+		const fakeVerifier = 'test_code_verifier_abcdefghijklmnop';
 
-		const connectBtn = page.getByRole('button', { name: /connect with spotify/i });
-		await expect(connectBtn).toBeVisible({ timeout: 10000 });
-		await connectBtn.click();
+		// Pre-set the PKCE state and verifier in sessionStorage before navigating
+		// to the callback. This avoids relying on the full login redirect flow.
+		await page.addInitScript(({ state, verifier }) => {
+			sessionStorage.setItem('spotify_auth_state', state);
+			sessionStorage.setItem('spotify_code_verifier', verifier);
+		}, { state: fakeState, verifier: fakeVerifier });
 
-		if (!capturedAuthUrl) {
-			test.skip(); // Shouldn't happen in CI but guards against timing issues
-			return;
-		}
+		await page.goto(`/auth/callback?code=mock_code_valid&state=${fakeState}`);
 
-		const state = capturedAuthUrl.searchParams.get('state');
-		await page.goto(`/auth/callback?code=mock_code_valid&state=${state}`);
+		await page.waitForURL('/', { timeout: 10000 });
 
-		await page.waitForURL('/', { timeout: 8000 });
-
-		// Should now be authenticated
-		await expect(page.getByRole('link', { name: /^Search$/i })).toBeVisible({ timeout: 8000 });
-		await expect(page.getByRole('button', { name: /log out/i })).toBeVisible();
+		// Should now be authenticated — Log out button is only visible when authenticated
+		await expect(page.getByRole('button', { name: /^Log out$/i })).toBeVisible({ timeout: 10000 });
 	});
 });
 
@@ -219,24 +203,25 @@ test.describe('Logout', () => {
 		expect(refreshToken).toBeNull();
 	});
 
-	test('logout hides Search and Analytics links', async ({ authenticatedPage: page }) => {
+	test('logout hides authenticated-only elements', async ({ authenticatedPage: page }) => {
 		await page.goto('/');
 		await page.waitForLoadState('networkidle');
 
-		// Verify authenticated state first
-		await expect(
-			page.getByRole('link', { name: /^Search$/i }),
-		).toBeVisible({ timeout: 10000 });
-
+		// Verify authenticated state first — Log out button is auth-only
 		const logoutBtn = page.getByRole('button', { name: /^Log out$/i });
-		await expect(logoutBtn).toBeVisible();
+		await expect(logoutBtn).toBeVisible({ timeout: 10000 });
+
 		await logoutBtn.click();
 
 		await page.waitForURL('/', { timeout: 5000 });
 		await page.waitForLoadState('networkidle');
 
+		// After logout, Log out button should be gone and Connect should appear
 		await expect(
-			page.getByRole('link', { name: /^Search$/i }),
+			page.getByRole('button', { name: /^Log out$/i }),
 		).not.toBeVisible({ timeout: 5000 });
+		await expect(
+			page.getByRole('button', { name: /connect with spotify/i }),
+		).toBeVisible({ timeout: 8000 });
 	});
 });

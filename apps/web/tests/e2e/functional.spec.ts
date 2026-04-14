@@ -168,9 +168,10 @@ test.describe('Functional: Authenticated Pages', () => {
 		await page.goto('/');
 		await page.waitForLoadState('networkidle');
 
-		// After auth init, should show Search and Analytics links
-		const searchLink = page.getByRole('link', { name: /search/i });
-		const analyticsLink = page.getByRole('link', { name: /analytics/i });
+		// After auth init, should show Search and Analytics links in the nav bar
+		const nav = page.getByRole('navigation');
+		const searchLink = nav.getByRole('link', { name: /search/i });
+		const analyticsLink = nav.getByRole('link', { name: /analytics/i });
 
 		await expect(searchLink).toBeVisible({ timeout: 10000 });
 		await expect(analyticsLink).toBeVisible();

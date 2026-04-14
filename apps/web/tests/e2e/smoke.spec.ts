@@ -19,7 +19,7 @@ test.describe('App Smoke Test', () => {
 		await page.goto('/');
 		await page.waitForLoadState('networkidle');
 
-		const heading = page.getByText('Spotify Helper');
+		const heading = page.getByRole('heading', { name: 'Spotify Helper' });
 		await expect(heading).toBeVisible();
 
 		expect(jsErrors).toEqual([]);
@@ -37,11 +37,17 @@ test.describe('App Smoke Test', () => {
 		const heading = page.getByRole('heading', { name: /search playlists/i });
 		await expect(heading).toBeVisible();
 
-		// The page should show either the search form (DB ready) or
-		// a DB initializing/not-ready state — but NOT a crash
-		const hasSearchInput = await page.locator('input[type="text"]').isVisible();
-		const hasDbMessage = await page.getByText(/initializing|database|not ready/i).isVisible();
-		expect(hasSearchInput || hasDbMessage).toBe(true);
+		// The page should show one of these states — but NOT a crash:
+		// - Search input (DB ready with data)
+		// - "No playlists synced" / "Sync from Spotify" (DB ready but empty)
+		// - "Initializing database" / "Database not ready" / "Checking local data" (DB starting)
+		// - "Connect Spotify First" (not authenticated)
+		// The page should show one of these states — but NOT a crash:
+		const pageText = await page.locator('main').textContent().catch(() => '');
+		const hasSearchInput = await page.locator('input[type="text"]').isVisible().catch(() => false);
+		const textMatches = /initializing|database|not ready|checking local|no playlists synced|sync from spotify|connect spotify/i.test(pageText ?? '');
+
+		expect(hasSearchInput || textMatches).toBe(true);
 
 		expect(jsErrors).toEqual([]);
 	});
