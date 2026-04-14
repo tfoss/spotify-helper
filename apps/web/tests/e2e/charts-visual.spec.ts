@@ -327,6 +327,45 @@ test.describe('Chart visual regression', () => {
 		}
 	});
 
+	test('Y-axis tick labels are distributed along the chart height', async ({ page }) => {
+		await page.goto('/analytics');
+		await page.waitForLoadState('networkidle');
+
+		await waitForChartText(page);
+
+		// Y-axis tick labels are numeric values in the left half of the SVG.
+		const result = await page.evaluate(() => {
+			const chartSvg = document.querySelector('svg.layercake-layout-svg');
+			if (!chartSvg) return null;
+
+			const svgRect = chartSvg.getBoundingClientRect();
+			const svgMidX = svgRect.left + svgRect.width / 2;
+			const svgHeight = svgRect.height;
+
+			const texts = Array.from(chartSvg.querySelectorAll('text'));
+			// Y-axis tick labels: in the left half, numeric content
+			const leftLabels = texts
+				.map((t) => {
+					const rect = t.getBoundingClientRect();
+					return { x: rect.left, y: rect.top - svgRect.top, text: (t.textContent ?? '').trim() };
+				})
+				.filter((t) => t.text.length > 0 && t.x < svgMidX && /^\d/.test(t.text));
+
+			if (leftLabels.length === 0) return { labelCount: 0, spreadRatio: 0 };
+
+			const yValues = leftLabels.map((l) => l.y);
+			const ySpread = Math.max(...yValues) - Math.min(...yValues);
+			const spreadRatio = svgHeight > 0 ? ySpread / svgHeight : 0;
+
+			return { labelCount: leftLabels.length, spreadRatio };
+		});
+
+		expect(result).not.toBeNull();
+		expect(result!.labelCount).toBeGreaterThanOrEqual(2);
+		// Y-axis tick labels should span at least 50% of the chart height
+		expect(result!.spreadRatio).toBeGreaterThan(0.5);
+	});
+
 	test('SVG axis labels are not clipped (overflow-visible applied)', async ({ page }) => {
 		await page.goto('/analytics');
 		await page.waitForLoadState('networkidle');
