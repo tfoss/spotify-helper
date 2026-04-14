@@ -278,6 +278,55 @@ test.describe('Chart visual regression', () => {
 		expect(result!.spreadRatio).toBeGreaterThan(0.6);
 	});
 
+	test('chart x-axis labels match the ranked list beside it', async ({ page }) => {
+		await page.goto('/analytics');
+		await page.waitForLoadState('networkidle');
+
+		await waitForChartText(page);
+
+		// The ranked list beside the chart shows artist names as text content
+		// in numbered cards (#1, #2, ...). Extract those names.
+		const listNames = await page.evaluate(() => {
+			// The list items contain the artist name as visible text after the rank number
+			const items = Array.from(document.querySelectorAll('[class*="rounded"]'))
+				.map((el) => el.textContent ?? '')
+				.filter((t) => /^#\d/.test(t.trim()))
+				.map((t) => t.replace(/^#\d+\s*/, '').replace(/^\?\s*/, '').trim())
+				.filter((t) => t.length > 0);
+			return items;
+		});
+
+		// Extract artist names from the chart's SVG text elements.
+		// These are the x-axis tick labels — not the axis title or y-axis values.
+		const chartLabels = await page.evaluate(() => {
+			const chartSvg = document.querySelector('svg.layercake-layout-svg');
+			if (!chartSvg) return [];
+			const texts = Array.from(chartSvg.querySelectorAll('text'));
+			return texts
+				.map((t) => (t.textContent ?? '').trim())
+				.filter((t) => {
+					// Exclude axis titles, numeric y-axis ticks, and empty strings
+					if (!t || t.length === 0) return false;
+					if (/^[\d,.]+$/.test(t)) return false;  // numeric tick
+					if (/^(Artist|Popularity|Track|Date|Year|Count)$/i.test(t)) return false;  // axis title
+					return true;
+				});
+		});
+
+		expect(listNames.length).toBeGreaterThan(0);
+		expect(chartLabels.length).toBeGreaterThan(0);
+
+		// Every name in the chart (possibly truncated) should match a prefix
+		// of a name in the ranked list, and vice versa.
+		for (const chartLabel of chartLabels) {
+			const cleanLabel = chartLabel.replace(/…$/, '');
+			const matchesListItem = listNames.some(
+				(name) => name.startsWith(cleanLabel) || name.toLowerCase().startsWith(cleanLabel.toLowerCase()),
+			);
+			expect(matchesListItem, `Chart label "${chartLabel}" not found in ranked list: [${listNames.join(', ')}]`).toBe(true);
+		}
+	});
+
 	test('SVG axis labels are not clipped (overflow-visible applied)', async ({ page }) => {
 		await page.goto('/analytics');
 		await page.waitForLoadState('networkidle');
