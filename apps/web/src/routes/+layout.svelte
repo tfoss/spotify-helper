@@ -34,6 +34,7 @@
 	}
 
 	onMount(() => {
+		authStore.initialize();
 		dbStore.initialize();
 		darkMode.initialize();
 	});

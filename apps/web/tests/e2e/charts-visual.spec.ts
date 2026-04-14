@@ -138,16 +138,13 @@ test.describe('Chart visual regression', () => {
 	});
 
 	test('top artists bar chart renders correctly', async ({ page }) => {
-		await page.goto('/');
-		await page.waitForLoadState('networkidle');
-		// Navigate via the nav link so the analytics page loads in a live session
-		await page.getByRole('link', { name: /analytics/i }).first().click();
+		await page.goto('/analytics');
 		await page.waitForLoadState('networkidle');
 
 		await waitForChartText(page);
 
-		// Screenshot the chart area; Playwright diffs against the stored baseline.
-		const chartEl = page.locator('.h-72, [class*="chart"], svg').first();
+		// Target the chart wrapper div (h-72), not the icon SVGs
+		const chartEl = page.locator('.h-72').first();
 		await expect(chartEl).toHaveScreenshot('top-artists-bar-chart.png', { maxDiffPixels: 50 });
 	});
 
@@ -159,7 +156,7 @@ test.describe('Chart visual regression', () => {
 		await page.getByRole('button', { name: /top tracks/i }).click();
 		await waitForChartText(page);
 
-		const chartEl = page.locator('.h-72, [class*="chart"], svg').first();
+		const chartEl = page.locator('.h-72').first();
 		await expect(chartEl).toHaveScreenshot('top-tracks-bar-chart.png', { maxDiffPixels: 50 });
 	});
 

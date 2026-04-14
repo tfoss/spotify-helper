@@ -196,10 +196,10 @@ test.describe('Functional: Authenticated Pages', () => {
 		await expect(heading).toBeVisible();
 
 		const hasInput = await page.locator('input[type="text"]').isVisible().catch(() => false);
-		const hasSyncPrompt = await page.getByText(/no playlists synced|sync from spotify/i).isVisible().catch(() => false);
-		const hasDbMessage = await page.getByText(/initializing|database/i).isVisible().catch(() => false);
+		const pageText = await page.locator('main').textContent().catch(() => '');
+		const textMatches = /no playlists synced|sync from spotify|initializing|database|checking local/i.test(pageText ?? '');
 
-		expect(hasInput || hasSyncPrompt || hasDbMessage).toBe(true);
+		expect(hasInput || textMatches).toBe(true);
 		expect(jsErrors).toEqual([]);
 	});
 

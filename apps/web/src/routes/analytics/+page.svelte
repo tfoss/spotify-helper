@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
 	import { authStore } from '$lib/stores/auth';
 	import { dbStore } from '$lib/stores/db';
@@ -196,9 +195,14 @@
 		fetchHistory();
 	}
 
-	onMount(() => {
-		const state = get(authStore);
-		if (state.isAuthenticated) loadData();
+	let hasLoadedInitial = false;
+
+	// Reactively load data when auth becomes ready (handles async init race)
+	$effect(() => {
+		if ($authStore.isAuthenticated && !hasLoadedInitial) {
+			hasLoadedInitial = true;
+			loadData();
+		}
 	});
 
 	const tabs: { id: Tab; label: string }[] = [
