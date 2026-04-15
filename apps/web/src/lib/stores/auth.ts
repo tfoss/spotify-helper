@@ -23,6 +23,11 @@ const initialState: AuthState = {
 	error: null
 };
 
+const DEBUG_AUTH = true;
+function authLog(...args: unknown[]) {
+	if (DEBUG_AUTH) console.log('[Auth]', ...args);
+}
+
 function createAuthStore() {
 	const { subscribe, set, update } = writable<AuthState>(initialState);
 
@@ -153,13 +158,17 @@ function createAuthStore() {
 	 * - On 401 specifically: retries exactly once before treating as a 4xx logout.
 	 */
 	async function refreshAccessToken(isRetry: boolean = false): Promise<void> {
-		// Guard against concurrent refresh calls — Spotify may rotate the
-		// refresh token, so a second concurrent request with the old token
-		// can get a 4xx which triggers logout and wipes the token.
-		if (!isRetry && refreshInFlight) return refreshInFlight;
+		authLog('refreshAccessToken called', { isRetry, hasInFlight: !!refreshInFlight });
+
+		if (!isRetry && refreshInFlight) {
+			authLog('refresh already in flight, reusing promise');
+			return refreshInFlight;
+		}
 
 		const refreshToken = getRefreshToken();
+		authLog('refresh token from localStorage:', refreshToken ? `${refreshToken.slice(0, 8)}...` : 'null');
 		if (!refreshToken) {
+			authLog('no refresh token → logout');
 			logout();
 			return;
 		}
@@ -167,14 +176,14 @@ function createAuthStore() {
 		const work = (async () => {
 			let response: Response;
 			try {
+				authLog('POSTing to', `${config.authWorkerUrl}/refresh`);
 				response = await fetch(`${config.authWorkerUrl}/refresh`, {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({ refresh_token: refreshToken })
 				});
 			} catch (_err) {
-				// Network error (worker unreachable, DNS failure, etc.) — preserve the
-				// refresh token so the user is not forced to re-login on the next load.
+				authLog('network error (worker unreachable)', _err);
 				update((s) => ({
 					...s,
 					isAuthenticated: false,
@@ -185,20 +194,23 @@ function createAuthStore() {
 				return;
 			}
 
-			// 401: retry exactly once — the worker may have just rotated its signing key.
+			authLog('refresh response status:', response.status);
+
 			if (response.status === 401 && !isRetry) {
+				authLog('401 → retrying once');
 				await refreshAccessToken(true);
 				return;
 			}
 
-			// 4xx: the refresh token is genuinely invalid — clear storage and force re-login.
 			if (response.status >= 400 && response.status < 500) {
+				const body = await response.text().catch(() => '');
+				authLog(`4xx (${response.status}) → logout. Body:`, body);
 				logout();
 				return;
 			}
 
-			// 5xx: server-side error — preserve the token and let the user retry later.
 			if (!response.ok) {
+				authLog(`5xx (${response.status}) → preserving token`);
 				update((s) => ({
 					...s,
 					isAuthenticated: false,
@@ -214,6 +226,8 @@ function createAuthStore() {
 				refresh_token?: string;
 				expires_in: number;
 			};
+
+			authLog('refresh success, expires_in:', data.expires_in, 'new refresh_token:', !!data.refresh_token);
 
 			const expiresAt = Date.now() + data.expires_in * 1000;
 
@@ -243,6 +257,8 @@ function createAuthStore() {
 	 * Log out: clear all tokens, reset store state, cancel refresh timer.
 	 */
 	function logout(): void {
+		authLog('logout() called — clearing all tokens');
+		authLog('stack:', new Error().stack);
 		clearRefreshTimer();
 		clearAllTokens();
 		set(initialState);
@@ -253,9 +269,14 @@ function createAuthStore() {
 	 * Guarded against concurrent calls — multiple callers share the same promise.
 	 */
 	async function initialize(): Promise<void> {
-		if (initPromise) return initPromise;
+		authLog('initialize() called', { hasExistingPromise: !!initPromise });
+		if (initPromise) {
+			authLog('initialize already in flight, reusing promise');
+			return initPromise;
+		}
 
 		const refreshToken = getRefreshToken();
+		authLog('initialize: refresh token in localStorage:', refreshToken ? `${refreshToken.slice(0, 8)}...` : 'null');
 		if (!refreshToken) return;
 
 		initPromise = refreshAccessToken().finally(() => {
