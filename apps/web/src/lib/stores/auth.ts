@@ -203,7 +203,7 @@ function createAuthStore() {
 			}
 
 			if (response.status >= 400 && response.status < 500) {
-				const body = await response.text().catch(() => '');
+				const body = typeof response.text === 'function' ? await response.text().catch(() => '') : '';
 				authLog(`4xx (${response.status}) → logout. Body:`, body);
 				logout();
 				return;

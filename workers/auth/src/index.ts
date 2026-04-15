@@ -120,13 +120,19 @@ async function handleRefresh(request: Request, env: Env): Promise<Response> {
 		);
 	}
 
-	return jsonResponse(
-		{
-			access_token: spotifyData['access_token'],
-			expires_in: spotifyData['expires_in'],
-		},
-		env.ALLOWED_ORIGIN,
-	);
+	const responseBody: Record<string, unknown> = {
+		access_token: spotifyData['access_token'],
+		expires_in: spotifyData['expires_in'],
+	};
+
+	// Spotify may rotate the refresh token — pass it through so the
+	// client can store the new one. If omitted, the old token becomes
+	// invalid on the next refresh attempt (400 "Refresh token revoked").
+	if (spotifyData['refresh_token']) {
+		responseBody.refresh_token = spotifyData['refresh_token'];
+	}
+
+	return jsonResponse(responseBody, env.ALLOWED_ORIGIN);
 }
 
 export default {
