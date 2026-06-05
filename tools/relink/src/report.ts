@@ -32,6 +32,12 @@ function trackLabel(name: string, artists: { name: string }[]): string {
 	return `${name} — ${artists.map((a) => a.name).join(', ')}`;
 }
 
+/** Label for an original track, tagged when it is a local file. */
+function originalLabel(e: RelinkEntry): string {
+	const tag = e.kind === 'local' ? ' [local]' : '';
+	return `${trackLabel(e.original.name, e.original.artists)}${tag}`;
+}
+
 /** Build a plain-text summary of a plan for console output. */
 export function renderPlanText(plan: PlaylistPlan): string {
 	const { auto, review, noMatch } = bucketRelinks(plan);
@@ -40,11 +46,15 @@ export function renderPlanText(plan: PlaylistPlan): string {
 	lines.push(
 		`   grayed: ${plan.counts.grayed}  •  local: ${plan.counts.local}  •  removed: ${plan.counts.removed}`,
 	);
+	const scannedLocal = plan.relinks.some((e) => e.kind === 'local');
+	if (plan.counts.local > 0 && !scannedLocal) {
+		lines.push('   (local files present — pass --include-local to try replacing them)');
+	}
 
 	if (auto.length) {
 		lines.push(`\n  ✅ Auto-replace (${auto.length}):`);
 		for (const e of auto) {
-			lines.push(`     - ${trackLabel(e.original.name, e.original.artists)}`);
+			lines.push(`     - ${originalLabel(e)}`);
 			if (e.match.best) {
 				lines.push(
 					`         → ${trackLabel(e.match.best.track.name, e.match.best.track.artists)}  [${e.match.source}]`,
@@ -56,7 +66,7 @@ export function renderPlanText(plan: PlaylistPlan): string {
 	if (review.length) {
 		lines.push(`\n  ⚠️  Needs review (${review.length}):`);
 		for (const e of review) {
-			lines.push(`     - ${trackLabel(e.original.name, e.original.artists)}`);
+			lines.push(`     - ${originalLabel(e)}`);
 			if (e.match.best) {
 				lines.push(
 					`         → ${trackLabel(e.match.best.track.name, e.match.best.track.artists)}`,
@@ -75,7 +85,7 @@ export function renderPlanText(plan: PlaylistPlan): string {
 	if (noMatch.length) {
 		lines.push(`\n  ❌ No replacement found (${noMatch.length}):`);
 		for (const e of noMatch) {
-			lines.push(`     - ${trackLabel(e.original.name, e.original.artists)}`);
+			lines.push(`     - ${originalLabel(e)}`);
 		}
 	}
 
@@ -91,6 +101,7 @@ export function toReportJson(plan: PlaylistPlan): unknown {
 	const { auto, review, noMatch } = bucketRelinks(plan);
 	const serialize = (e: RelinkEntry) => ({
 		position: e.position,
+		kind: e.kind,
 		original: {
 			uri: e.original.uri,
 			name: e.original.name,

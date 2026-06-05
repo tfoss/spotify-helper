@@ -47,3 +47,8 @@ export function classifyEntries(items: SpotifyPlaylistTrack[]): ClassifiedEntry[
 export function grayedEntries(entries: ClassifiedEntry[]): ClassifiedEntry[] {
 	return entries.filter((e) => e.status === 'grayed');
 }
+
+/** Return only the local-file entries (optionally relinkable via search). */
+export function localEntries(entries: ClassifiedEntry[]): ClassifiedEntry[] {
+	return entries.filter((e) => e.status === 'local');
+}

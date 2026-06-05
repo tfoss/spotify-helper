@@ -58,6 +58,9 @@ npm run relink -- --playlist <id> --apply --approve spotify:track:AAA,spotify:tr
 
 # Apply every review-bucket match too (use with care)
 npm run relink -- --all --apply --include-review
+
+# Also try to replace local files with catalog versions (always need approval)
+npm run relink -- --playlist <id> --include-local
 ```
 
 Every run writes a timestamped JSON report to `tools/relink/reports/` for review;
@@ -72,6 +75,7 @@ existing reports are never overwritten.
 | `--apply` | Actually write changes (default is a dry run) |
 | `--in-place` | Edit the original instead of creating a `(fixed)` copy |
 | `--include-review` | Also apply uncertain (review) matches |
+| `--include-local` | Also try to replace local files (always need review/approve) |
 | `--approve <uris>` | Comma-separated replacement URIs to approve |
 | `--market <CC>` | Override market (default: your account country) |
 
@@ -83,6 +87,22 @@ cd tools/relink && npm test
 
 The matching/detection/apply logic is pure and unit-tested; network calls
 (auth, search, writes) are isolated in `auth.ts` / `client.ts`.
+
+## Local files
+
+Some old playlists also contain **local files** (`spotify:local:…`) — tracks you
+added from your own computer rather than the Spotify catalog. Pass
+`--include-local` to also search for catalog versions of those:
+
+- Local matches are **never auto-applied** — they have no ISRC and rely on
+  (often messy) ID3 metadata, so they always land in the ⚠️ review bucket. Apply
+  them with `--include-review` or by approving specific URIs via `--approve`.
+- The Spotify Web API **cannot add local-file URIs back** to a playlist. So in
+  any `--apply` run, a local file with no chosen replacement is **dropped** from
+  the new copy (the report and apply output say how many).
+- For that reason `--in-place` **refuses to run** when a playlist has local files
+  that aren't being replaced, rather than silently deleting them from your
+  original. Use the default new-playlist mode, or replace them first.
 
 ## Notes & limits
 

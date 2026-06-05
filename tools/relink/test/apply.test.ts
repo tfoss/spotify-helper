@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { buildFinalUris, isSelected, selectedCount } from '../src/apply.ts';
-import type { PlaylistPlan, RelinkEntry } from '../src/relink.ts';
+import { buildFinalUris, droppedLocalCount, isSelected, selectedCount } from '../src/apply.ts';
+import type { ClassifiedEntry } from '../src/detect.ts';
+import type { PlaylistPlan, RelinkEntry, RelinkKind } from '../src/relink.ts';
 import type { Confidence } from '../src/match.ts';
-import { makeTrack } from './fixtures.ts';
+import { makeEntry, makeTrack } from './fixtures.ts';
 
-function relink(position: number, confidence: Confidence, replacementUri: string | null): RelinkEntry {
+function relink(
+	position: number,
+	confidence: Confidence,
+	replacementUri: string | null,
+	kind: RelinkKind = 'grayed',
+): RelinkEntry {
 	const original = makeTrack({ id: `orig${position}`, is_playable: false });
 	const best = replacementUri
 		? { track: makeTrack({ id: `rep${position}`, uri: replacementUri }), score: 0.9, reasons: [] }
@@ -12,22 +18,31 @@ function relink(position: number, confidence: Confidence, replacementUri: string
 	return {
 		original,
 		position,
+		kind,
 		match: { confidence, source: 'search', best, alternatives: [] },
 	};
 }
 
-function plan(originalUris: (string | null)[], relinks: RelinkEntry[]): PlaylistPlan {
+function plan(entries: ClassifiedEntry[], relinks: RelinkEntry[]): PlaylistPlan {
 	return {
 		playlistId: 'pl1',
 		playlistName: 'Old Favorites',
 		ownerId: 'me',
 		market: 'US',
-		totalTracks: originalUris.length,
-		originalUris,
-		entries: [],
+		totalTracks: entries.length,
+		entries,
 		relinks,
-		counts: { grayed: relinks.length, local: 0, removed: 0 },
+		counts: {
+			grayed: entries.filter((e) => e.status === 'grayed').length,
+			local: entries.filter((e) => e.status === 'local').length,
+			removed: entries.filter((e) => e.status === 'removed').length,
+		},
 	};
+}
+
+/** Shorthand for a playable entry at a position with a given uri. */
+function playable(position: number, uri: string): ClassifiedEntry {
+	return makeEntry(position, 'playable', makeTrack({ id: uri, uri }));
 }
 
 describe('isSelected', () => {
@@ -52,10 +67,12 @@ describe('isSelected', () => {
 
 describe('buildFinalUris', () => {
 	it('substitutes high-confidence replacements at their positions', () => {
-		const p = plan(
-			['spotify:track:keep0', 'spotify:track:gray1', 'spotify:track:keep2'],
-			[relink(1, 'high', 'spotify:track:fixed1')],
-		);
+		const entries = [
+			playable(0, 'spotify:track:keep0'),
+			makeEntry(1, 'grayed', makeTrack({ uri: 'spotify:track:gray1', is_playable: false })),
+			playable(2, 'spotify:track:keep2'),
+		];
+		const p = plan(entries, [relink(1, 'high', 'spotify:track:fixed1')]);
 		expect(buildFinalUris(p, {})).toEqual([
 			'spotify:track:keep0',
 			'spotify:track:fixed1',
@@ -63,24 +80,62 @@ describe('buildFinalUris', () => {
 		]);
 	});
 
-	it('keeps the original URI for unselected (review) entries', () => {
-		const p = plan(
-			['spotify:track:keep0', 'spotify:track:gray1'],
-			[relink(1, 'review', 'spotify:track:fixed1')],
-		);
+	it('keeps the original (grayed) URI for unselected review entries', () => {
+		const entries = [
+			playable(0, 'spotify:track:keep0'),
+			makeEntry(1, 'grayed', makeTrack({ uri: 'spotify:track:gray1', is_playable: false })),
+		];
+		const p = plan(entries, [relink(1, 'review', 'spotify:track:fixed1')]);
 		expect(buildFinalUris(p, {})).toEqual(['spotify:track:keep0', 'spotify:track:gray1']);
 	});
 
 	it('drops removed (null) entries', () => {
-		const p = plan(['spotify:track:keep0', null, 'spotify:track:keep2'], []);
-		expect(buildFinalUris(p, {})).toEqual(['spotify:track:keep0', 'spotify:track:keep2']);
+		const entries = [
+			playable(0, 'spotify:track:keep0'),
+			makeEntry(1, 'removed', null),
+			playable(2, 'spotify:track:keep2'),
+		];
+		expect(buildFinalUris(plan(entries, []), {})).toEqual([
+			'spotify:track:keep0',
+			'spotify:track:keep2',
+		]);
+	});
+
+	it('drops un-replaced local files (API cannot re-add them)', () => {
+		const entries = [
+			playable(0, 'spotify:track:keep0'),
+			makeEntry(1, 'local', makeTrack({ uri: 'spotify:local:foo', is_local: true })),
+		];
+		expect(buildFinalUris(plan(entries, []), {})).toEqual(['spotify:track:keep0']);
+	});
+
+	it('substitutes an approved local replacement instead of dropping it', () => {
+		const entries = [
+			playable(0, 'spotify:track:keep0'),
+			makeEntry(1, 'local', makeTrack({ uri: 'spotify:local:foo', is_local: true })),
+		];
+		const p = plan(entries, [relink(1, 'review', 'spotify:track:realfoo', 'local')]);
+		const uris = buildFinalUris(p, { approvedUris: new Set(['spotify:track:realfoo']) });
+		expect(uris).toEqual(['spotify:track:keep0', 'spotify:track:realfoo']);
+	});
+});
+
+describe('droppedLocalCount', () => {
+	it('counts only local entries without a selected replacement', () => {
+		const entries = [
+			makeEntry(0, 'local', makeTrack({ uri: 'spotify:local:a', is_local: true })),
+			makeEntry(1, 'local', makeTrack({ uri: 'spotify:local:b', is_local: true })),
+		];
+		const p = plan(entries, [relink(0, 'review', 'spotify:track:fixedA', 'local')]);
+		// position 0 approved -> kept; position 1 has no relink -> dropped
+		expect(droppedLocalCount(p, { approvedUris: new Set(['spotify:track:fixedA']) })).toBe(1);
 	});
 });
 
 describe('selectedCount', () => {
 	it('counts only entries that will be written', () => {
 		const p = plan(
-			['a', 'b', 'c'],
+			[],
 			[relink(0, 'high', 'spotify:track:A'), relink(1, 'review', 'spotify:track:B'), relink(2, 'none', null)],
 		);
 		expect(selectedCount(p, {})).toBe(1);

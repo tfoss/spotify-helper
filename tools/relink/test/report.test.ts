@@ -8,6 +8,7 @@ function relink(confidence: Confidence): RelinkEntry {
 	return {
 		original: makeTrack({ is_playable: false }),
 		position: 0,
+		kind: 'grayed',
 		match: {
 			confidence,
 			source: 'isrc',
@@ -24,7 +25,6 @@ function plan(relinks: RelinkEntry[]): PlaylistPlan {
 		ownerId: 'me',
 		market: 'US',
 		totalTracks: 10,
-		originalUris: [],
 		entries: [],
 		relinks,
 		counts: { grayed: relinks.length, local: 0, removed: 0 },

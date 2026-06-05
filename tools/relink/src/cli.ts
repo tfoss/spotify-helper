@@ -37,6 +37,7 @@ import { bucketRelinks, renderPlanText, toReportJson } from './report.ts';
 import {
 	applyAsNewPlaylist,
 	applyInPlace,
+	droppedLocalCount,
 	selectedCount,
 	type SelectOptions,
 } from './apply.ts';
@@ -47,6 +48,7 @@ interface CliArgs {
 	apply: boolean;
 	inPlace: boolean;
 	includeReview: boolean;
+	includeLocal: boolean;
 	approvedUris: Set<string>;
 	market?: string;
 	help: boolean;
@@ -68,6 +70,7 @@ function parseArgs(argv: string[]): CliArgs {
 		apply: false,
 		inPlace: false,
 		includeReview: false,
+		includeLocal: false,
 		approvedUris: new Set(),
 		help: false,
 	};
@@ -88,6 +91,9 @@ function parseArgs(argv: string[]): CliArgs {
 				break;
 			case '--include-review':
 				args.includeReview = true;
+				break;
+			case '--include-local':
+				args.includeLocal = true;
 				break;
 			case '--approve':
 				for (const uri of (argv[++i] ?? '').split(',')) {
@@ -121,6 +127,7 @@ Flags:
   --apply            Write changes (default: dry run)
   --in-place         Edit the original instead of creating a "(fixed)" copy
   --include-review   Also apply uncertain (review) matches
+  --include-local    Also try to replace local files (always need review/approve)
   --approve <uris>   Comma-separated replacement URIs to approve
   --market <CC>      Override market (default: account country)
   --help             Show this help
@@ -171,7 +178,9 @@ async function main(): Promise<void> {
 	const plans: PlaylistPlan[] = [];
 	for (const id of playlistIds) {
 		try {
-			const plan = await buildPlaylistPlan(client, id, user.id, market);
+			const plan = await buildPlaylistPlan(client, id, user.id, market, {
+				includeLocal: args.includeLocal,
+			});
 			plans.push(plan);
 			console.log(renderPlanText(plan));
 
@@ -181,11 +190,22 @@ async function main(): Promise<void> {
 					console.log('   (nothing to apply for this playlist)');
 					continue;
 				}
+				// In-place rebuilds the playlist and cannot re-add local files via
+				// the API, so refuse rather than silently delete them from the original.
+				if (args.inPlace && droppedLocalCount(plan, selectOptions) > 0) {
+					console.warn(
+						`   ⛔ Skipping in-place: ${droppedLocalCount(plan, selectOptions)} local file(s) would be lost. ` +
+							'Use the default new-playlist mode, or replace them first via --include-local + --approve.',
+					);
+					continue;
+				}
 				const result = args.inPlace
 					? await applyInPlace(client, plan, selectOptions)
 					: await applyAsNewPlaylist(client, plan, selectOptions);
+				const droppedNote =
+					result.droppedLocals > 0 ? `, dropped ${result.droppedLocals} local file(s)` : '';
 				console.log(
-					`   ✏️  ${result.mode}: "${result.playlistName}" — replaced ${result.replaced}, ${result.trackCount} tracks total`,
+					`   ✏️  ${result.mode}: "${result.playlistName}" — replaced ${result.replaced}, ${result.trackCount} tracks total${droppedNote}`,
 				);
 			}
 		} catch (err) {

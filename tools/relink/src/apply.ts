@@ -26,30 +26,47 @@ export function isSelected(entry: RelinkEntry, options: SelectOptions): boolean 
 	return false;
 }
 
-/**
- * Compute the final ordered URI list for the playlist, substituting selected
- * replacements at their original positions. Entries with no replacement (or an
- * unselected one) keep their original URI; removed entries are dropped.
- */
-export function buildFinalUris(plan: PlaylistPlan, options: SelectOptions): string[] {
-	const replacementByPosition = new Map<number, string>();
+/** Selected replacement URIs keyed by their playlist position. */
+function replacementsByPosition(plan: PlaylistPlan, options: SelectOptions): Map<number, string> {
+	const map = new Map<number, string>();
 	for (const entry of plan.relinks) {
 		if (isSelected(entry, options) && entry.match.best) {
-			replacementByPosition.set(entry.position, entry.match.best.track.uri);
+			map.set(entry.position, entry.match.best.track.uri);
 		}
 	}
+	return map;
+}
 
+/**
+ * Compute the final ordered URI list for the playlist, substituting selected
+ * replacements at their original positions.
+ *
+ * Entries without a selected replacement keep their original catalog URI —
+ * except local files (`spotify:local:…`), which the Web API cannot add and are
+ * therefore dropped (see {@link droppedLocalCount}). Removed entries are dropped.
+ */
+export function buildFinalUris(plan: PlaylistPlan, options: SelectOptions): string[] {
+	const replacementByPosition = replacementsByPosition(plan, options);
 	const uris: string[] = [];
-	plan.originalUris.forEach((uri, position) => {
-		const replacement = replacementByPosition.get(position);
+	for (const entry of plan.entries) {
+		const replacement = replacementByPosition.get(entry.position);
 		if (replacement) {
 			uris.push(replacement);
-		} else if (uri) {
-			uris.push(uri);
+			continue;
 		}
-		// null (removed) entries are skipped.
-	});
+		// Removed tracks and un-replaced local files cannot be re-added via the API.
+		if (entry.status === 'removed' || entry.status === 'local') continue;
+		if (entry.track?.uri) uris.push(entry.track.uri);
+	}
 	return uris;
+}
+
+/** Local files that will be dropped because they have no selected replacement. */
+export function droppedLocalCount(plan: PlaylistPlan, options: SelectOptions): number {
+	const replacementByPosition = replacementsByPosition(plan, options);
+	return plan.entries.filter(
+		(e) => e.status === 'local' && !replacementByPosition.has(e.position),
+	).length;
 }
 
 /** Number of relinks that would actually be written under this policy. */
@@ -63,6 +80,8 @@ export interface ApplyResult {
 	playlistName: string;
 	replaced: number;
 	trackCount: number;
+	/** Local files dropped because they had no selected replacement. */
+	droppedLocals: number;
 }
 
 /** Create a new "<name> (fixed)" playlist with replacements applied. */
@@ -85,6 +104,7 @@ export async function applyAsNewPlaylist(
 		playlistName: name,
 		replaced,
 		trackCount: uris.length,
+		droppedLocals: droppedLocalCount(plan, options),
 	};
 }
 
@@ -102,5 +122,6 @@ export async function applyInPlace(
 		playlistName: plan.playlistName,
 		replaced: selectedCount(plan, options),
 		trackCount: uris.length,
+		droppedLocals: droppedLocalCount(plan, options),
 	};
 }

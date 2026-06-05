@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import type { SpotifyClient } from '../src/client.ts';
+import { buildPlaylistPlan } from '../src/relink.ts';
+import type { SpotifyPlaylist, SpotifyPlaylistTrack, SpotifyTrack } from '../src/types.ts';
+import { makeItem, makeTrack } from './fixtures.ts';
+
+/**
+ * Build a fake SpotifyClient: the playlist returns `items`, and every search
+ * returns `searchResult` (a strong match by default).
+ */
+function fakeClient(items: SpotifyPlaylistTrack[], searchResult: SpotifyTrack[]): SpotifyClient {
+	const playlist: SpotifyPlaylist = {
+		id: 'pl1',
+		name: 'Old Favorites',
+		owner: { id: 'me', display_name: 'Me' },
+		snapshot_id: 'snap',
+		public: false,
+		collaborative: false,
+		images: [],
+		tracks: { total: items.length },
+	};
+	return {
+		getPlaylist: async () => playlist,
+		getAllPlaylistTracks: async () => items,
+		searchTracks: async () => searchResult,
+	} as unknown as SpotifyClient;
+}
+
+describe('buildPlaylistPlan — local files', () => {
+	const localItem = makeItem(
+		makeTrack({ id: '', uri: 'spotify:local:foo', is_local: true, external_ids: undefined }),
+		{ is_local: true },
+	);
+	// A near-perfect catalog match for the local file.
+	const strongMatch = [makeTrack({ id: 'real', uri: 'spotify:track:real', duration_ms: 133_200 })];
+
+	it('ignores local files by default', async () => {
+		const client = fakeClient([localItem], strongMatch);
+		const plan = await buildPlaylistPlan(client, 'pl1', 'me', 'US');
+		expect(plan.relinks).toHaveLength(0);
+		expect(plan.counts.local).toBe(1);
+	});
+
+	it('relinks local files when includeLocal is set', async () => {
+		const client = fakeClient([localItem], strongMatch);
+		const plan = await buildPlaylistPlan(client, 'pl1', 'me', 'US', { includeLocal: true });
+		expect(plan.relinks).toHaveLength(1);
+		expect(plan.relinks[0]!.kind).toBe('local');
+	});
+
+	it('never auto-applies a local match — caps high confidence to review', async () => {
+		const client = fakeClient([localItem], strongMatch);
+		const plan = await buildPlaylistPlan(client, 'pl1', 'me', 'US', { includeLocal: true });
+		// Same metadata would score 'high' for a catalog track; locals are capped.
+		expect(plan.relinks[0]!.match.confidence).toBe('review');
+		expect(plan.relinks[0]!.match.best?.reasons).toContain('local file — needs review');
+	});
+
+	it('keeps grayed and local relinks ordered by position', async () => {
+		const grayed = makeItem(makeTrack({ id: 'g', uri: 'spotify:track:g', is_playable: false }));
+		const client = fakeClient([localItem, grayed], strongMatch);
+		const plan = await buildPlaylistPlan(client, 'pl1', 'me', 'US', { includeLocal: true });
+		expect(plan.relinks.map((r) => r.position)).toEqual([0, 1]);
+	});
+});
