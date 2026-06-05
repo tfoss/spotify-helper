@@ -5,7 +5,8 @@
 		playlists: SpotifyPlaylist[];
 		selectedIds: Set<string>;
 		onToggle: (id: string) => void;
-		onToggleAll: (selectAll: boolean) => void;
+		/** Add (select=true) or remove (select=false) the given ids from the selection. */
+		onToggleMany: (ids: string[], select: boolean) => void;
 		onScan: () => void;
 		includeLocal: boolean;
 		onIncludeLocalChange: (value: boolean) => void;
@@ -15,25 +16,50 @@
 		playlists,
 		selectedIds,
 		onToggle,
-		onToggleAll,
+		onToggleMany,
 		onScan,
 		includeLocal,
 		onIncludeLocalChange,
 	}: Props = $props();
 
-	let allSelected = $derived(playlists.length > 0 && selectedIds.size === playlists.length);
+	let query = $state('');
+
+	let filtered = $derived(
+		query.trim()
+			? playlists.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase()))
+			: playlists,
+	);
+
+	// "Select all" reflects and acts on the currently-visible (filtered) set.
+	let allVisibleSelected = $derived(
+		filtered.length > 0 && filtered.every((p) => selectedIds.has(p.id)),
+	);
+
+	function toggleVisible(select: boolean) {
+		onToggleMany(
+			filtered.map((p) => p.id),
+			select,
+		);
+	}
 </script>
 
 <div class="space-y-4">
+	<input
+		type="text"
+		placeholder="Filter playlists by name..."
+		bind:value={query}
+		class="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm text-gray-900 placeholder-gray-400 focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+	/>
+
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
 			<input
 				type="checkbox"
-				checked={allSelected}
-				onchange={(e) => onToggleAll(e.currentTarget.checked)}
+				checked={allVisibleSelected}
+				onchange={(e) => toggleVisible(e.currentTarget.checked)}
 				class="h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-500"
 			/>
-			Select all ({playlists.length})
+			Select all{#if query.trim()} shown{/if} ({filtered.length})
 		</label>
 
 		<label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
@@ -55,8 +81,14 @@
 		</button>
 	</div>
 
+	{#if selectedIds.size > 0 && query.trim()}
+		<p class="text-xs text-gray-500 dark:text-gray-500">
+			{selectedIds.size} selected in total (across all searches)
+		</p>
+	{/if}
+
 	<ul class="max-h-[28rem] space-y-1 overflow-y-auto rounded-xl border border-gray-200 p-2 dark:border-gray-800">
-		{#each playlists as playlist (playlist.id)}
+		{#each filtered as playlist (playlist.id)}
 			<li>
 				<label
 					class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-800"
@@ -79,6 +111,10 @@
 						<p class="text-xs text-gray-500 dark:text-gray-500">{playlist.tracks.total} tracks</p>
 					</div>
 				</label>
+			</li>
+		{:else}
+			<li class="px-3 py-6 text-center text-sm text-gray-500 dark:text-gray-500">
+				No playlists match "{query}".
 			</li>
 		{/each}
 	</ul>

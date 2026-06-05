@@ -99,8 +99,12 @@
 		selectedIds = next;
 	}
 
-	function toggleAll(selectAll: boolean) {
-		selectedIds = selectAll ? new Set(playlists.map((p) => p.id)) : new Set();
+	function toggleMany(ids: string[], select: boolean) {
+		const next = new Set(selectedIds);
+		for (const id of ids) {
+			select ? next.add(id) : next.delete(id);
+		}
+		selectedIds = next;
 	}
 
 	async function scan() {
@@ -213,7 +217,7 @@
 				{playlists}
 				{selectedIds}
 				onToggle={toggle}
-				onToggleAll={toggleAll}
+				onToggleMany={toggleMany}
 				onScan={scan}
 				{includeLocal}
 				onIncludeLocalChange={(v) => (includeLocal = v)}
