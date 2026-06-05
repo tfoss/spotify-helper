@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildFinalUris, droppedLocalCount, isSelected, selectedCount } from '../src/apply.ts';
-import type { ClassifiedEntry } from '../src/detect.ts';
-import type { PlaylistPlan, RelinkEntry, RelinkKind } from '../src/relink.ts';
-import type { Confidence } from '../src/match.ts';
-import { makeEntry, makeTrack } from './fixtures.ts';
+import { buildFinalUris, droppedLocalCount, isSelected, selectedCount } from '../src/apply';
+import type { ClassifiedEntry } from '../src/detect';
+import type { PlaylistPlan, RelinkEntry, RelinkKind } from '../src/relink';
+import type { Confidence } from '../src/match';
+import { makeEntry, makeTrack } from './fixtures';
 
 function relink(
 	position: number,
@@ -62,6 +62,20 @@ describe('isSelected', () => {
 	});
 	it('skips entries with no replacement', () => {
 		expect(isSelected(relink(0, 'none', null), opts)).toBe(false);
+	});
+
+	describe('onlyApproved mode', () => {
+		it('writes only approved URIs, even skipping high-confidence ones', () => {
+			const high = relink(0, 'high', 'spotify:track:HIGH');
+			const opts = { onlyApproved: true, approvedUris: new Set(['spotify:track:OTHER']) };
+			expect(isSelected(high, opts)).toBe(false);
+		});
+		it('selects an approved URI in onlyApproved mode', () => {
+			const entry = relink(0, 'review', 'spotify:track:A');
+			expect(isSelected(entry, { onlyApproved: true, approvedUris: new Set(['spotify:track:A']) })).toBe(
+				true,
+			);
+		});
 	});
 });
 

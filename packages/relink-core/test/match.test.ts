@@ -12,8 +12,8 @@ import {
 	scoreCandidate,
 	titleScore,
 	tokenSimilarity,
-} from '../src/match.ts';
-import { makeTrack } from './fixtures.ts';
+} from '../src/match';
+import { makeTrack } from './fixtures';
 
 describe('normalize', () => {
 	it('lowercases, strips diacritics and punctuation', () => {

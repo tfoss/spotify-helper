@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { bucketRelinks, renderPlanText, toReportJson } from '../src/report.ts';
-import type { PlaylistPlan, RelinkEntry } from '../src/relink.ts';
-import type { Confidence } from '../src/match.ts';
-import { makeTrack } from './fixtures.ts';
+import { bucketRelinks, renderPlanText, toReportJson } from '../src/report';
+import type { PlaylistPlan, RelinkEntry } from '../src/relink';
+import type { Confidence } from '../src/match';
+import { makeTrack } from './fixtures';
 
 function relink(confidence: Confidence): RelinkEntry {
 	return {

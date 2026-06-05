@@ -1,0 +1,113 @@
+import { describe, it, expect } from 'vitest';
+import type { PlaylistPlan, RelinkEntry, SpotifyTrack } from '@spotify-helper/relink-core';
+import {
+	approvedUrisFor,
+	candidatesFor,
+	defaultSelections,
+	relinkKey,
+	totalSelected,
+} from '../../../src/lib/relink/scan';
+
+function track(id: string, name = 'Song'): SpotifyTrack {
+	return {
+		id,
+		uri: `spotify:track:${id}`,
+		name,
+		artists: [{ id: 'a', name: 'Artist' }],
+		album: { name: 'Album' },
+		duration_ms: 200_000,
+	};
+}
+
+function entry(
+	position: number,
+	confidence: 'high' | 'review' | 'none',
+	bestId: string | null,
+	altIds: string[] = [],
+): RelinkEntry {
+	return {
+		original: { ...track(`orig${position}`), is_playable: false },
+		position,
+		kind: 'grayed',
+		match: {
+			confidence,
+			source: 'isrc',
+			best: bestId ? { track: track(bestId), score: 0.9, reasons: [] } : null,
+			alternatives: altIds.map((id) => ({ track: track(id), score: 0.7, reasons: [] })),
+		},
+	};
+}
+
+function plan(id: string, relinks: RelinkEntry[]): PlaylistPlan {
+	return {
+		playlistId: id,
+		playlistName: `Playlist ${id}`,
+		ownerId: 'me',
+		market: 'US',
+		totalTracks: relinks.length,
+		entries: [],
+		relinks,
+		counts: { grayed: relinks.length, local: 0, removed: 0 },
+	};
+}
+
+describe('relinkKey', () => {
+	it('combines playlist id and position', () => {
+		expect(relinkKey('pl1', 3)).toBe('pl1:3');
+	});
+});
+
+describe('defaultSelections', () => {
+	it('pre-selects high-confidence best, skips review and no-match', () => {
+		const p = plan('pl1', [
+			entry(0, 'high', 'rep0'),
+			entry(1, 'review', 'rep1'),
+			entry(2, 'none', null),
+		]);
+		const sel = defaultSelections([p]);
+		expect(sel['pl1:0']).toBe('spotify:track:rep0');
+		expect(sel['pl1:1']).toBeNull();
+		expect(sel['pl1:2']).toBeNull();
+	});
+});
+
+describe('approvedUrisFor', () => {
+	it('collects only non-null selections for the plan', () => {
+		const p = plan('pl1', [entry(0, 'high', 'rep0'), entry(1, 'review', 'rep1')]);
+		const sel = { 'pl1:0': 'spotify:track:rep0', 'pl1:1': null };
+		expect([...approvedUrisFor(p, sel)]).toEqual(['spotify:track:rep0']);
+	});
+
+	it('includes a manually approved review selection', () => {
+		const p = plan('pl1', [entry(1, 'review', 'rep1')]);
+		const sel = { 'pl1:1': 'spotify:track:rep1' };
+		expect([...approvedUrisFor(p, sel)]).toEqual(['spotify:track:rep1']);
+	});
+});
+
+describe('totalSelected', () => {
+	it('counts approved replacements across plans', () => {
+		const plans = [
+			plan('pl1', [entry(0, 'high', 'rep0')]),
+			plan('pl2', [entry(0, 'high', 'rep1'), entry(1, 'review', 'rep2')]),
+		];
+		const sel = defaultSelections(plans);
+		// two high-confidence pre-selected, the review one skipped
+		expect(totalSelected(plans, sel)).toBe(2);
+	});
+});
+
+describe('candidatesFor', () => {
+	it('lists best first, then alternatives', () => {
+		const e = entry(0, 'review', 'best', ['alt1', 'alt2']);
+		expect(candidatesFor(e).map((c) => c.uri)).toEqual([
+			'spotify:track:best',
+			'spotify:track:alt1',
+			'spotify:track:alt2',
+		]);
+	});
+
+	it('returns nothing when there is no match', () => {
+		expect(candidatesFor(entry(0, 'none', null))).toEqual([]);
+	});
+});

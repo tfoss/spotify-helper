@@ -9,11 +9,10 @@
  *   3. track+artist  — album dropped (the original album is often the dead one)
  */
 
-import type { SpotifyClient } from './client.ts';
-import type { ClassifiedEntry } from './detect.ts';
-import { classifyEntries, grayedEntries, localEntries } from './detect.ts';
-import { chooseBestMatch, type MatchResult } from './match.ts';
-import type { SpotifyTrack } from './types.ts';
+import type { ClassifiedEntry } from './detect';
+import { classifyEntries, grayedEntries, localEntries } from './detect';
+import { chooseBestMatch, type MatchResult } from './match';
+import type { RelinkReadClient, SpotifyTrack } from './types';
 
 /** What kind of unplayable entry this relink is fixing. */
 export type RelinkKind = 'grayed' | 'local';
@@ -49,7 +48,7 @@ function quote(value: string): string {
 
 /** Find a replacement for one grayed track by walking the search cascade. */
 export async function findReplacement(
-	client: SpotifyClient,
+	client: RelinkReadClient,
 	original: SpotifyTrack,
 	market: string,
 ): Promise<MatchResult> {
@@ -115,7 +114,7 @@ function progressLabel(track: SpotifyTrack): string {
  * Performs no writes.
  */
 export async function buildPlaylistPlan(
-	client: SpotifyClient,
+	client: RelinkReadClient,
 	playlistId: string,
 	ownerId: string,
 	market: string,

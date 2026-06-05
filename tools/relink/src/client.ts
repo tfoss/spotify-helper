@@ -5,7 +5,6 @@
  * adds the search and playlist-write endpoints the relink workflow needs.
  */
 
-import type { TokenProvider } from './auth.ts';
 import type {
 	SpotifyPaginated,
 	SpotifyPlaylist,
@@ -13,7 +12,8 @@ import type {
 	SpotifySearchResult,
 	SpotifyTrack,
 	SpotifyUser,
-} from './types.ts';
+} from '@spotify-helper/relink-core';
+import type { TokenProvider } from './auth.ts';
 
 const BASE_URL = 'https://api.spotify.com/v1';
 

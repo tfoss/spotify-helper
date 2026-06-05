@@ -1,29 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import type { SpotifyClient } from '../src/client.ts';
-import { buildPlaylistPlan, type RelinkEvent } from '../src/relink.ts';
-import type { SpotifyPlaylist, SpotifyPlaylistTrack, SpotifyTrack } from '../src/types.ts';
-import { makeItem, makeTrack } from './fixtures.ts';
+import { buildPlaylistPlan, type RelinkEvent } from '../src/relink';
+import type { RelinkReadClient, SpotifyPlaylistTrack, SpotifyTrack } from '../src/types';
+import { makeItem, makeTrack } from './fixtures';
 
 /**
- * Build a fake SpotifyClient: the playlist returns `items`, and every search
+ * Build a fake read client: the playlist returns `items`, and every search
  * returns `searchResult` (a strong match by default).
  */
-function fakeClient(items: SpotifyPlaylistTrack[], searchResult: SpotifyTrack[]): SpotifyClient {
-	const playlist: SpotifyPlaylist = {
-		id: 'pl1',
-		name: 'Old Favorites',
-		owner: { id: 'me', display_name: 'Me' },
-		snapshot_id: 'snap',
-		public: false,
-		collaborative: false,
-		images: [],
-		tracks: { total: items.length },
-	};
+function fakeClient(items: SpotifyPlaylistTrack[], searchResult: SpotifyTrack[]): RelinkReadClient {
 	return {
-		getPlaylist: async () => playlist,
+		getPlaylist: async () => ({ name: 'Old Favorites' }),
 		getAllPlaylistTracks: async () => items,
 		searchTracks: async () => searchResult,
-	} as unknown as SpotifyClient;
+	};
 }
 
 describe('buildPlaylistPlan — local files', () => {

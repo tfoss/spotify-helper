@@ -29,18 +29,22 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { argv } from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { createTokenProvider } from './auth.ts';
-import { SpotifyClient } from './client.ts';
-import { loadConfig, REPORTS_DIR } from './env.ts';
-import { buildPlaylistPlan, type PlaylistPlan, type RelinkEvent } from './relink.ts';
-import { bucketRelinks, renderPlanText, toReportJson } from './report.ts';
 import {
 	applyAsNewPlaylist,
 	applyInPlace,
+	bucketRelinks,
+	buildPlaylistPlan,
 	droppedLocalCount,
+	renderPlanText,
 	selectedCount,
+	toReportJson,
+	type PlaylistPlan,
+	type RelinkEvent,
 	type SelectOptions,
-} from './apply.ts';
+} from '@spotify-helper/relink-core';
+import { createTokenProvider } from './auth.ts';
+import { SpotifyClient } from './client.ts';
+import { loadConfig, REPORTS_DIR } from './env.ts';
 
 interface CliArgs {
 	all: boolean;

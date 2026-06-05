@@ -112,6 +112,25 @@ test.describe('App Smoke Test', () => {
 		expect(jsErrors).toEqual([]);
 	});
 
+	test('fix page loads and shows connect prompt when unauthenticated', async ({ page }) => {
+		const jsErrors: string[] = [];
+		page.on('pageerror', (error) => {
+			jsErrors.push(error.message);
+		});
+
+		await page.goto('/fix');
+		await page.waitForLoadState('networkidle');
+
+		const heading = page.getByRole('heading', { name: /fix grayed-out tracks/i });
+		await expect(heading).toBeVisible();
+
+		// Unauthenticated: should prompt to connect, not crash.
+		const connect = page.getByRole('button', { name: /connect with spotify/i });
+		await expect(connect).toBeVisible();
+
+		expect(jsErrors).toEqual([]);
+	});
+
 	test('auth/callback page renders processing state for missing code param', async ({ page }) => {
 		const jsErrors: string[] = [];
 		page.on('pageerror', (error) => {

@@ -13,9 +13,9 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { URL } from 'node:url';
+import type { TokenCache } from '@spotify-helper/relink-core';
 import type { RelinkConfig } from './env.ts';
 import { TOKEN_CACHE_PATH } from './env.ts';
-import type { TokenCache } from './types.ts';
 
 const TOKEN_URL = 'https://accounts.spotify.com/api/token';
 const AUTHORIZE_URL = 'https://accounts.spotify.com/authorize';

@@ -6,7 +6,7 @@
  *   ❌ unfixable — no playable replacement found, local files, removed tracks
  */
 
-import type { PlaylistPlan, RelinkEntry } from './relink.ts';
+import type { PlaylistPlan, RelinkEntry } from './relink';
 
 export interface ReportBuckets {
 	auto: RelinkEntry[];

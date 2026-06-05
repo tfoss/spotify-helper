@@ -13,6 +13,8 @@ export interface AuthState {
 	isAuthenticated: boolean;
 	accessToken: string | null;
 	expiresAt: number | null;
+	/** Space-separated OAuth scopes granted for the current token, if known. */
+	grantedScopes: string | null;
 	error: string | null;
 }
 
@@ -20,6 +22,7 @@ const initialState: AuthState = {
 	isAuthenticated: false,
 	accessToken: null,
 	expiresAt: null,
+	grantedScopes: null,
 	error: null
 };
 
@@ -119,6 +122,7 @@ function createAuthStore() {
 				access_token: string;
 				refresh_token: string;
 				expires_in: number;
+				scope?: string;
 			};
 
 			const expiresAt = Date.now() + data.expires_in * 1000;
@@ -134,6 +138,7 @@ function createAuthStore() {
 				isAuthenticated: true,
 				accessToken: data.access_token,
 				expiresAt,
+				grantedScopes: data.scope ?? null,
 				error: null
 			});
 
@@ -205,6 +210,7 @@ function createAuthStore() {
 				access_token: string;
 				refresh_token?: string;
 				expires_in: number;
+				scope?: string;
 			};
 
 			const expiresAt = Date.now() + data.expires_in * 1000;
@@ -217,6 +223,7 @@ function createAuthStore() {
 				isAuthenticated: true,
 				accessToken: data.access_token,
 				expiresAt,
+				grantedScopes: data.scope ?? null,
 				error: null
 			});
 

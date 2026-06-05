@@ -85,8 +85,10 @@ existing reports are never overwritten.
 cd tools/relink && npm test
 ```
 
-The matching/detection/apply logic is pure and unit-tested; network calls
-(auth, search, writes) are isolated in `auth.ts` / `client.ts`.
+The matching/detection/apply logic lives in the shared
+[`@spotify-helper/relink-core`](../../packages/relink-core) package (pure and
+unit-tested, also used by the web app); this CLI only adds the Node-specific
+auth (`auth.ts`), HTTP client (`client.ts`), env loading, and arg parsing.
 
 ## Local files
 

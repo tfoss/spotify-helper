@@ -7,7 +7,7 @@
  * (ISRC -> track+artist+album -> track+artist) lives in `relink.ts`.
  */
 
-import type { SpotifyTrack } from './types.ts';
+import type { SpotifyTrack } from './types';
 
 export type Confidence = 'high' | 'review' | 'none';
 export type MatchSource = 'isrc' | 'album' | 'search';

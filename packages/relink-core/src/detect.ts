@@ -6,7 +6,7 @@
  * files and fully-removed tracks cannot be relinked and are reported separately.
  */
 
-import type { SpotifyPlaylistTrack, SpotifyTrack } from './types.ts';
+import type { SpotifyPlaylistTrack, SpotifyTrack } from './types';
 
 export type EntryStatus = 'playable' | 'grayed' | 'local' | 'removed';
 

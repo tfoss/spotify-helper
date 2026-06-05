@@ -108,6 +108,14 @@
 						>
 							Orphaned
 						</a>
+						<a
+							href="/fix"
+							class="rounded-md px-3 py-2 text-sm font-medium transition-colors {isActive('/fix')
+								? 'bg-gray-100 text-green-600 dark:bg-gray-800 dark:text-green-400'
+								: 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white'}"
+						>
+							Fix Tracks
+						</a>
 					</div>
 				</div>
 

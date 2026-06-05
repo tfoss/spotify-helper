@@ -1,5 +1,5 @@
-import type { ClassifiedEntry, EntryStatus } from '../src/detect.ts';
-import type { SpotifyPlaylistTrack, SpotifyTrack } from '../src/types.ts';
+import type { ClassifiedEntry, EntryStatus } from '../src/detect';
+import type { SpotifyPlaylistTrack, SpotifyTrack } from '../src/types';
 
 let counter = 0;
 

@@ -30,6 +30,7 @@
     "vitest": "^3.0.0"
   },
   "dependencies": {
+    "@spotify-helper/relink-core": "*",
     "d3-scale": "^4.0.2",
     "layerchart": "^0.73.0",
     "wa-sqlite": "^1.0.0"

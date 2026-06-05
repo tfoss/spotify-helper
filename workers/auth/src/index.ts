@@ -80,6 +80,7 @@ async function handleExchange(request: Request, env: Env): Promise<Response> {
 			access_token: spotifyData['access_token'],
 			refresh_token: spotifyData['refresh_token'],
 			expires_in: spotifyData['expires_in'],
+			scope: spotifyData['scope'],
 		},
 		env.ALLOWED_ORIGIN,
 	);
@@ -123,6 +124,7 @@ async function handleRefresh(request: Request, env: Env): Promise<Response> {
 	const responseBody: Record<string, unknown> = {
 		access_token: spotifyData['access_token'],
 		expires_in: spotifyData['expires_in'],
+		scope: spotifyData['scope'],
 	};
 
 	// Spotify may rotate the refresh token — pass it through so the

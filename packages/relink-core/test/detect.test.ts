@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { classifyEntries, classifyEntry, grayedEntries } from '../src/detect.ts';
-import { makeItem, makeTrack } from './fixtures.ts';
+import { classifyEntries, classifyEntry, grayedEntries } from '../src/detect';
+import { makeItem, makeTrack } from './fixtures';
 
 describe('classifyEntry', () => {
 	it('marks a playable track as playable', () => {

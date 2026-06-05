@@ -5,6 +5,7 @@
   "workspaces": [
     "apps/web",
     "workers/auth",
-    "tools/relink"
+    "tools/relink",
+    "packages/*"
   ]
 }

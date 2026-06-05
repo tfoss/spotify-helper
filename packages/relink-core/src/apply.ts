@@ -6,20 +6,27 @@
  * 'high'-confidence matches, plus any URIs the user explicitly approved.
  */
 
-import type { SpotifyClient } from './client.ts';
-import type { PlaylistPlan, RelinkEntry } from './relink.ts';
+import type { PlaylistPlan, RelinkEntry } from './relink';
+import type { RelinkWriteClient } from './types';
 
 export interface SelectOptions {
 	/** Include matches Spotify scored as 'review' (default false). */
 	includeReview?: boolean;
 	/** Replacement track URIs the user explicitly approved (overrides bucket). */
 	approvedUris?: Set<string>;
+	/**
+	 * Write ONLY the approved URIs, ignoring confidence buckets entirely. Lets a
+	 * UI take full per-item control (including un-approving high-confidence
+	 * matches). When set, `includeReview` is irrelevant.
+	 */
+	onlyApproved?: boolean;
 }
 
 /** Should this relink be written, given the selection policy? */
 export function isSelected(entry: RelinkEntry, options: SelectOptions): boolean {
 	const best = entry.match.best;
 	if (!best) return false;
+	if (options.onlyApproved) return options.approvedUris?.has(best.track.uri) ?? false;
 	if (options.approvedUris?.has(best.track.uri)) return true;
 	if (entry.match.confidence === 'high') return true;
 	if (entry.match.confidence === 'review' && options.includeReview) return true;
@@ -86,7 +93,7 @@ export interface ApplyResult {
 
 /** Create a new "<name> (fixed)" playlist with replacements applied. */
 export async function applyAsNewPlaylist(
-	client: SpotifyClient,
+	client: RelinkWriteClient,
 	plan: PlaylistPlan,
 	options: SelectOptions,
 ): Promise<ApplyResult> {
@@ -110,7 +117,7 @@ export async function applyAsNewPlaylist(
 
 /** Replace the original playlist's contents in place. Destructive. */
 export async function applyInPlace(
-	client: SpotifyClient,
+	client: RelinkWriteClient,
 	plan: PlaylistPlan,
 	options: SelectOptions,
 ): Promise<ApplyResult> {

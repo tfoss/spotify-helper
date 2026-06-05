@@ -100,3 +100,24 @@ export interface TokenCache {
 	expires_at: number;
 	scope: string;
 }
+
+/**
+ * Minimal read surface the orchestrator needs. Both the CLI and the web
+ * `SpotifyClient` satisfy this structurally, so neither is coupled to core.
+ */
+export interface RelinkReadClient {
+	getPlaylist(playlistId: string): Promise<{ name: string }>;
+	getAllPlaylistTracks(playlistId: string, market: string): Promise<SpotifyPlaylistTrack[]>;
+	searchTracks(query: string, market: string, limit?: number): Promise<SpotifyTrack[]>;
+}
+
+/** Minimal write surface needed to apply a plan to Spotify. */
+export interface RelinkWriteClient {
+	createPlaylist(
+		userId: string,
+		name: string,
+		options?: { description?: string; isPublic?: boolean },
+	): Promise<{ id: string }>;
+	addTracks(playlistId: string, uris: string[]): Promise<void>;
+	replaceTracks(playlistId: string, uris: string[]): Promise<void>;
+}
