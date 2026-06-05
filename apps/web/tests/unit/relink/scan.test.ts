@@ -5,6 +5,7 @@ import {
 	candidatesFor,
 	defaultSelections,
 	relinkKey,
+	spotifyTrackUrl,
 	totalSelected,
 } from '../../../src/lib/relink/scan';
 
@@ -109,5 +110,19 @@ describe('candidatesFor', () => {
 
 	it('returns nothing when there is no match', () => {
 		expect(candidatesFor(entry(0, 'none', null))).toEqual([]);
+	});
+});
+
+describe('spotifyTrackUrl', () => {
+	it('builds a web URL from a catalog track URI', () => {
+		expect(spotifyTrackUrl('spotify:track:6rqhFgbbKwnb9MLmUQDhG6')).toBe(
+			'https://open.spotify.com/track/6rqhFgbbKwnb9MLmUQDhG6',
+		);
+	});
+	it('returns null for local-file URIs', () => {
+		expect(spotifyTrackUrl('spotify:local:Artist:Album:Track:200')).toBeNull();
+	});
+	it('returns null for a malformed URI', () => {
+		expect(spotifyTrackUrl('not-a-uri')).toBeNull();
 	});
 });

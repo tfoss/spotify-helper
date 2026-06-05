@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { PlaylistPlan, RelinkEntry } from '@spotify-helper/relink-core';
-	import { candidatesFor, relinkKey, type Selections } from '$lib/relink/scan';
+	import { candidatesFor, relinkKey, spotifyTrackUrl, type Selections } from '$lib/relink/scan';
 
 	interface Props {
 		plans: PlaylistPlan[];
@@ -20,6 +20,18 @@
 		none: { text: 'no match', class: 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-400' },
 	};
 </script>
+
+{#snippet spotifyLink(url: string)}
+	<a
+		href={url}
+		target="_blank"
+		rel="noopener"
+		title="Open in Spotify"
+		class="flex shrink-0 items-center gap-1 rounded-full border border-green-300 px-2 py-0.5 text-xs font-medium text-green-700 hover:bg-green-50 dark:border-green-800 dark:text-green-400 dark:hover:bg-green-950/40"
+	>
+		▶ Spotify
+	</a>
+{/snippet}
 
 <div class="space-y-8">
 	{#each plans as plan (plan.playlistId)}
@@ -52,6 +64,9 @@
 									</span>
 								{/if}
 								<span class="truncate font-medium text-gray-900 dark:text-white">{originalLabel(entry)}</span>
+								{#if spotifyTrackUrl(entry.original.uri)}
+									{@render spotifyLink(spotifyTrackUrl(entry.original.uri)!)}
+								{/if}
 							</div>
 
 							{#if candidates.length === 0}
@@ -61,17 +76,22 @@
 							{:else}
 								<div class="space-y-1 pl-1">
 									{#each candidates as candidate (candidate.uri)}
-										<label class="flex cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-											<input
-												type="radio"
-												name={key}
-												checked={selected === candidate.uri}
-												onchange={() => onSelect(key, candidate.uri)}
-												class="text-green-600 focus:ring-green-500"
-											/>
-											<span class="text-gray-400">→</span>
-											{candidate.label}
-										</label>
+										<div class="flex items-center gap-2">
+											<label class="flex flex-1 cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+												<input
+													type="radio"
+													name={key}
+													checked={selected === candidate.uri}
+													onchange={() => onSelect(key, candidate.uri)}
+													class="text-green-600 focus:ring-green-500"
+												/>
+												<span class="text-gray-400">→</span>
+												{candidate.label}
+											</label>
+											{#if spotifyTrackUrl(candidate.uri)}
+												{@render spotifyLink(spotifyTrackUrl(candidate.uri)!)}
+											{/if}
+										</div>
 									{/each}
 									<label class="flex cursor-pointer items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
 										<input

@@ -107,3 +107,12 @@ export function candidatesFor(entry: RelinkEntry): { uri: string; label: string 
 	}
 	return options;
 }
+
+/**
+ * Convert a `spotify:track:<id>` URI to an open.spotify.com URL for previewing.
+ * Returns null for non-catalog URIs (e.g. `spotify:local:…`), which have no page.
+ */
+export function spotifyTrackUrl(uri: string): string | null {
+	const match = /^spotify:track:([A-Za-z0-9]+)$/.exec(uri);
+	return match ? `https://open.spotify.com/track/${match[1]}` : null;
+}
