@@ -48,7 +48,7 @@ export function renderPlanText(plan: PlaylistPlan): string {
 	);
 	const scannedLocal = plan.relinks.some((e) => e.kind === 'local');
 	if (plan.counts.local > 0 && !scannedLocal) {
-		lines.push('   (local files present — pass --include-local to try replacing them)');
+		lines.push('   (local files present but skipped via --exclude-local)');
 	}
 
 	if (auto.length) {

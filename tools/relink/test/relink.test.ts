@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SpotifyClient } from '../src/client.ts';
-import { buildPlaylistPlan } from '../src/relink.ts';
+import { buildPlaylistPlan, type RelinkEvent } from '../src/relink.ts';
 import type { SpotifyPlaylist, SpotifyPlaylistTrack, SpotifyTrack } from '../src/types.ts';
 import { makeItem, makeTrack } from './fixtures.ts';
 
@@ -61,5 +61,24 @@ describe('buildPlaylistPlan — local files', () => {
 		const client = fakeClient([localItem, grayed], strongMatch);
 		const plan = await buildPlaylistPlan(client, 'pl1', 'me', 'US', { includeLocal: true });
 		expect(plan.relinks.map((r) => r.position)).toEqual([0, 1]);
+	});
+});
+
+describe('buildPlaylistPlan — progress events', () => {
+	it('emits start, fetched, and one match event per track to fix', async () => {
+		const grayed = makeItem(makeTrack({ id: 'g', uri: 'spotify:track:g', is_playable: false }));
+		const playable = makeItem(makeTrack({ id: 'ok', uri: 'spotify:track:ok' }));
+		const client = fakeClient([playable, grayed], [
+			makeTrack({ id: 'real', uri: 'spotify:track:real', duration_ms: 133_200 }),
+		]);
+
+		const events: RelinkEvent[] = [];
+		await buildPlaylistPlan(client, 'pl1', 'me', 'US', { onEvent: (e) => events.push(e) });
+
+		expect(events[0]).toEqual({ type: 'start', playlistId: 'pl1', name: 'Old Favorites' });
+		expect(events[1]).toEqual({ type: 'fetched', total: 2, toFix: 1 });
+		const matches = events.filter((e) => e.type === 'match');
+		expect(matches).toHaveLength(1);
+		expect(matches[0]).toMatchObject({ done: 1, total: 1 });
 	});
 });

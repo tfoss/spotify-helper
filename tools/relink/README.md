@@ -59,8 +59,8 @@ npm run relink -- --playlist <id> --apply --approve spotify:track:AAA,spotify:tr
 # Apply every review-bucket match too (use with care)
 npm run relink -- --all --apply --include-review
 
-# Also try to replace local files with catalog versions (always need approval)
-npm run relink -- --playlist <id> --include-local
+# Skip local files (they're scanned by default)
+npm run relink -- --playlist <id> --exclude-local
 ```
 
 Every run writes a timestamped JSON report to `tools/relink/reports/` for review;
@@ -75,7 +75,7 @@ existing reports are never overwritten.
 | `--apply` | Actually write changes (default is a dry run) |
 | `--in-place` | Edit the original instead of creating a `(fixed)` copy |
 | `--include-review` | Also apply uncertain (review) matches |
-| `--include-local` | Also try to replace local files (always need review/approve) |
+| `--exclude-local` | Skip local files (scanned by default, always need review/approve) |
 | `--approve <uris>` | Comma-separated replacement URIs to approve |
 | `--market <CC>` | Override market (default: your account country) |
 
@@ -91,8 +91,8 @@ The matching/detection/apply logic is pure and unit-tested; network calls
 ## Local files
 
 Some old playlists also contain **local files** (`spotify:local:…`) — tracks you
-added from your own computer rather than the Spotify catalog. Pass
-`--include-local` to also search for catalog versions of those:
+added from your own computer rather than the Spotify catalog. These are scanned
+for catalog replacements by default; pass `--exclude-local` to skip them.
 
 - Local matches are **never auto-applied** — they have no ISRC and rely on
   (often messy) ID3 metadata, so they always land in the ⚠️ review bucket. Apply

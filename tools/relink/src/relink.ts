@@ -91,9 +91,22 @@ function capLocalConfidence(match: MatchResult): MatchResult {
 	return { ...match, confidence: 'review', best };
 }
 
+/** Progress events emitted while a plan is built, for live CLI feedback. */
+export type RelinkEvent =
+	| { type: 'start'; playlistId: string; name: string }
+	| { type: 'fetched'; total: number; toFix: number }
+	| { type: 'match'; done: number; total: number; label: string };
+
 export interface BuildPlanOptions {
 	/** Also attempt to replace local files (default false). */
 	includeLocal?: boolean;
+	/** Receives progress events as the plan is built. */
+	onEvent?: (event: RelinkEvent) => void;
+}
+
+/** "Title — Primary Artist" label for progress output. */
+function progressLabel(track: SpotifyTrack): string {
+	return `${track.name} — ${track.artists[0]?.name ?? 'Unknown'}`;
 }
 
 /**
@@ -108,28 +121,33 @@ export async function buildPlaylistPlan(
 	market: string,
 	options: BuildPlanOptions = {},
 ): Promise<PlaylistPlan> {
+	const { onEvent } = options;
 	const playlist = await client.getPlaylist(playlistId);
+	onEvent?.({ type: 'start', playlistId, name: playlist.name });
+
 	const items = await client.getAllPlaylistTracks(playlistId, market);
 	const entries = classifyEntries(items);
 
+	// Combine the buckets we need to fix, tagged by kind, in playlist order.
+	const work: { entry: ClassifiedEntry; kind: RelinkKind }[] = [
+		...grayedEntries(entries).map((entry) => ({ entry, kind: 'grayed' as const })),
+		...(options.includeLocal
+			? localEntries(entries).map((entry) => ({ entry, kind: 'local' as const }))
+			: []),
+	].sort((a, b) => a.entry.position - b.entry.position);
+
+	onEvent?.({ type: 'fetched', total: entries.length, toFix: work.length });
+
 	const relinks: RelinkEntry[] = [];
-
-	for (const entry of grayedEntries(entries)) {
+	let done = 0;
+	for (const { entry, kind } of work) {
 		if (!entry.track) continue;
-		const match = await findReplacement(client, entry.track, market);
-		relinks.push({ original: entry.track, position: entry.position, kind: 'grayed', match });
+		done += 1;
+		onEvent?.({ type: 'match', done, total: work.length, label: progressLabel(entry.track) });
+		const found = await findReplacement(client, entry.track, market);
+		const match = kind === 'local' ? capLocalConfidence(found) : found;
+		relinks.push({ original: entry.track, position: entry.position, kind, match });
 	}
-
-	if (options.includeLocal) {
-		for (const entry of localEntries(entries)) {
-			if (!entry.track) continue;
-			const match = capLocalConfidence(await findReplacement(client, entry.track, market));
-			relinks.push({ original: entry.track, position: entry.position, kind: 'local', match });
-		}
-	}
-
-	// Preserve playlist order regardless of which buckets were scanned.
-	relinks.sort((a, b) => a.position - b.position);
 
 	return {
 		playlistId,

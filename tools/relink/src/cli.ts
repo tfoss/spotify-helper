@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 import { createTokenProvider } from './auth.ts';
 import { SpotifyClient } from './client.ts';
 import { loadConfig, REPORTS_DIR } from './env.ts';
-import { buildPlaylistPlan, type PlaylistPlan } from './relink.ts';
+import { buildPlaylistPlan, type PlaylistPlan, type RelinkEvent } from './relink.ts';
 import { bucketRelinks, renderPlanText, toReportJson } from './report.ts';
 import {
 	applyAsNewPlaylist,
@@ -48,6 +48,7 @@ interface CliArgs {
 	apply: boolean;
 	inPlace: boolean;
 	includeReview: boolean;
+	/** Attempt to replace local files too (on by default; --exclude-local opts out). */
 	includeLocal: boolean;
 	approvedUris: Set<string>;
 	market?: string;
@@ -70,7 +71,7 @@ function parseArgs(argv: string[]): CliArgs {
 		apply: false,
 		inPlace: false,
 		includeReview: false,
-		includeLocal: false,
+		includeLocal: true,
 		approvedUris: new Set(),
 		help: false,
 	};
@@ -92,8 +93,8 @@ function parseArgs(argv: string[]): CliArgs {
 			case '--include-review':
 				args.includeReview = true;
 				break;
-			case '--include-local':
-				args.includeLocal = true;
+			case '--exclude-local':
+				args.includeLocal = false;
 				break;
 			case '--approve':
 				for (const uri of (argv[++i] ?? '').split(',')) {
@@ -127,11 +128,46 @@ Flags:
   --apply            Write changes (default: dry run)
   --in-place         Edit the original instead of creating a "(fixed)" copy
   --include-review   Also apply uncertain (review) matches
-  --include-local    Also try to replace local files (always need review/approve)
+  --exclude-local    Skip local files (by default they're scanned for review)
   --approve <uris>   Comma-separated replacement URIs to approve
   --market <CC>      Override market (default: account country)
   --help             Show this help
 `;
+
+/** Truncate a label so the live progress line stays on one row. */
+function truncate(text: string, max = 60): string {
+	return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+/**
+ * Build a progress reporter for one playlist. On a TTY the per-track line
+ * updates in place (carriage return); otherwise each event prints on its own
+ * line so logs/pipes stay readable.
+ */
+function makeReporter(index: number, count: number): (event: RelinkEvent) => void {
+	const tty = Boolean(process.stdout.isTTY);
+	let prevLen = 0;
+	return (event) => {
+		if (event.type === 'start') {
+			console.log(`\n[${index}/${count}] ${event.name}`);
+		} else if (event.type === 'fetched') {
+			console.log(
+				event.toFix === 0
+					? `   ${event.total} tracks — nothing unplayable to fix`
+					: `   ${event.total} tracks — checking ${event.toFix} unplayable track(s)...`,
+			);
+		} else if (event.type === 'match') {
+			const line = `   [${event.done}/${event.total}] ${truncate(event.label)}`;
+			if (tty) {
+				process.stdout.write(`\r${line.padEnd(prevLen)}`);
+				prevLen = line.length;
+				if (event.done === event.total) process.stdout.write('\n');
+			} else {
+				console.log(line);
+			}
+		}
+	};
+}
 
 /** Pick the timestamped report path; never overwrites an existing report. */
 function reportPath(stamp: string): string {
@@ -176,10 +212,11 @@ async function main(): Promise<void> {
 	};
 
 	const plans: PlaylistPlan[] = [];
-	for (const id of playlistIds) {
+	for (const [i, id] of playlistIds.entries()) {
 		try {
 			const plan = await buildPlaylistPlan(client, id, user.id, market, {
 				includeLocal: args.includeLocal,
+				onEvent: makeReporter(i + 1, playlistIds.length),
 			});
 			plans.push(plan);
 			console.log(renderPlanText(plan));
