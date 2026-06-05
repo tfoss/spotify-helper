@@ -1,0 +1,25 @@
+{
+  "name": "@spotify-helper/relink",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Re-link grayed-out (unavailable) tracks in Spotify playlists to playable equivalents.",
+  "bin": {
+    "relink": "src/cli.ts"
+  },
+  "scripts": {
+    "relink": "tsx src/cli.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}

@@ -1,0 +1,5 @@
+# Cached OAuth tokens — never commit
+.token.json
+
+# Dry-run / apply reports
+reports/
