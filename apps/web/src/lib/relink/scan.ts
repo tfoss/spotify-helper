@@ -8,6 +8,7 @@
 
 import {
 	buildPlaylistPlan,
+	type ClassifiedEntry,
 	type PlaylistPlan,
 	type RelinkEntry,
 	type RelinkEvent,
@@ -115,4 +116,27 @@ export function candidatesFor(entry: RelinkEntry): { uri: string; label: string 
 export function spotifyTrackUrl(uri: string): string | null {
 	const match = /^spotify:track:([A-Za-z0-9]+)$/.exec(uri);
 	return match ? `https://open.spotify.com/track/${match[1]}` : null;
+}
+
+/**
+ * Tracks that will be omitted from the output, given current selections —
+ * mirrors what `buildFinalUris` drops. Local files and removed tracks cannot be
+ * re-added via the Spotify Web API, so a track is omitted only if it's local or
+ * removed AND the user hasn't chosen a (catalog) replacement for it.
+ */
+export function omittedTracks(
+	plan: PlaylistPlan,
+	selections: Selections,
+): { local: ClassifiedEntry[]; removed: number } {
+	const approved = approvedUrisFor(plan, selections);
+	const replacedPositions = new Set(
+		plan.relinks
+			.filter((r) => r.match.best && approved.has(r.match.best.track.uri))
+			.map((r) => r.position),
+	);
+	const local = plan.entries.filter(
+		(e) => e.status === 'local' && !replacedPositions.has(e.position),
+	);
+	const removed = plan.entries.filter((e) => e.status === 'removed').length;
+	return { local, removed };
 }

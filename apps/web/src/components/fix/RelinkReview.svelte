@@ -1,6 +1,12 @@
 <script lang="ts">
 	import type { PlaylistPlan, RelinkEntry } from '@spotify-helper/relink-core';
-	import { candidatesFor, relinkKey, spotifyTrackUrl, type Selections } from '$lib/relink/scan';
+	import {
+		candidatesFor,
+		omittedTracks,
+		relinkKey,
+		spotifyTrackUrl,
+		type Selections,
+	} from '$lib/relink/scan';
 
 	interface Props {
 		plans: PlaylistPlan[];
@@ -35,6 +41,7 @@
 
 <div class="space-y-8">
 	{#each plans as plan (plan.playlistId)}
+		{@const omitted = omittedTracks(plan, selections)}
 		<section>
 			<div class="mb-3 flex flex-wrap items-baseline justify-between gap-2 border-b border-gray-200 pb-2 dark:border-gray-800">
 				<h2 class="text-lg font-semibold text-gray-900 dark:text-white">{plan.playlistName}</h2>
@@ -42,6 +49,29 @@
 					{plan.counts.grayed} grayed · {plan.counts.local} local · {plan.counts.removed} removed
 				</p>
 			</div>
+
+			{#if omitted.local.length > 0 || omitted.removed > 0}
+				<div class="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+					<p class="font-medium">
+						{omitted.local.length + omitted.removed} track{omitted.local.length + omitted.removed === 1 ? '' : 's'}
+						can't be copied and will be left out:
+					</p>
+					<ul class="mt-1 list-disc space-y-0.5 pl-5 text-xs">
+						{#each omitted.local as entry (entry.position)}
+							<li>
+								{entry.track?.name ?? 'Unknown'}
+								<span class="text-amber-600 dark:text-amber-500">— local file (Spotify can't add these)</span>
+							</li>
+						{/each}
+						{#if omitted.removed > 0}
+							<li>{omitted.removed} removed track{omitted.removed === 1 ? '' : 's'} (no longer in Spotify's catalog)</li>
+						{/if}
+					</ul>
+					{#if omitted.local.length > 0}
+						<p class="mt-1 text-xs">Pick a replacement below to keep a local track in the copy.</p>
+					{/if}
+				</div>
+			{/if}
 
 			{#if plan.relinks.length === 0}
 				<p class="rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-500 dark:bg-gray-800/50 dark:text-gray-400">

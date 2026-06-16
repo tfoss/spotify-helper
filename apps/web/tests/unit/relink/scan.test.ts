@@ -1,9 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import type { PlaylistPlan, RelinkEntry, SpotifyTrack } from '@spotify-helper/relink-core';
+import type {
+	ClassifiedEntry,
+	PlaylistPlan,
+	RelinkEntry,
+	SpotifyTrack,
+} from '@spotify-helper/relink-core';
 import {
 	approvedUrisFor,
 	candidatesFor,
 	defaultSelections,
+	omittedTracks,
 	relinkKey,
 	spotifyTrackUrl,
 	totalSelected,
@@ -52,9 +58,49 @@ function plan(id: string, relinks: RelinkEntry[]): PlaylistPlan {
 	};
 }
 
+function classified(
+	position: number,
+	status: ClassifiedEntry['status'],
+	t: SpotifyTrack | null,
+): ClassifiedEntry {
+	return { position, status, track: t, addedAt: null };
+}
+
 describe('relinkKey', () => {
 	it('combines playlist id and position', () => {
 		expect(relinkKey('pl1', 3)).toBe('pl1:3');
+	});
+});
+
+describe('omittedTracks', () => {
+	// 1 playable, 1 local (scanned, position 1), 1 removed.
+	const localTrack = { ...track('loc'), uri: 'spotify:local:foo', is_local: true };
+	const base: PlaylistPlan = {
+		playlistId: 'pl1',
+		playlistName: 'Playlist pl1',
+		ownerId: 'me',
+		market: 'US',
+		totalTracks: 3,
+		entries: [
+			classified(0, 'playable', track('ok')),
+			classified(1, 'local', localTrack),
+			classified(2, 'removed', null),
+		],
+		relinks: [{ ...entry(1, 'review', 'rep1'), kind: 'local' }],
+		counts: { grayed: 0, local: 1, removed: 1 },
+	};
+
+	it('lists un-replaced local files and counts removed tracks', () => {
+		const result = omittedTracks(base, {});
+		expect(result.local).toHaveLength(1);
+		expect(result.local[0]!.track?.name).toBe('Song');
+		expect(result.removed).toBe(1);
+	});
+
+	it('does not omit a local file once a replacement is selected', () => {
+		const result = omittedTracks(base, { 'pl1:1': 'spotify:track:rep1' });
+		expect(result.local).toHaveLength(0);
+		expect(result.removed).toBe(1);
 	});
 });
 

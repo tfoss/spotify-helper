@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildPlaylistPlan, type RelinkEvent } from '../src/relink';
+import { buildFinalUris } from '../src/apply';
 import type { RelinkReadClient, SpotifyPlaylistTrack, SpotifyTrack } from '../src/types';
 import { makeItem, makeTrack } from './fixtures';
 
@@ -50,6 +51,36 @@ describe('buildPlaylistPlan — local files', () => {
 		const client = fakeClient([localItem, grayed], strongMatch);
 		const plan = await buildPlaylistPlan(client, 'pl1', 'me', 'US', { includeLocal: true });
 		expect(plan.relinks.map((r) => r.position)).toEqual([0, 1]);
+	});
+});
+
+describe('buildPlaylistPlan + buildFinalUris — full new-playlist copy', () => {
+	it('preserves working tracks when applying only approved replacements (onlyApproved)', async () => {
+		// 4 playable + 6 grayed, mirroring the reported scenario.
+		const items: SpotifyPlaylistTrack[] = [];
+		for (let i = 0; i < 4; i++) {
+			items.push(makeItem(makeTrack({ id: `ok${i}`, uri: `spotify:track:ok${i}`, is_playable: true })));
+		}
+		for (let i = 0; i < 6; i++) {
+			items.push(
+				makeItem(makeTrack({ id: `gray${i}`, uri: `spotify:track:gray${i}`, is_playable: false })),
+			);
+		}
+		const replacement = makeTrack({ id: 'real', uri: 'spotify:track:real', duration_ms: 133_200 });
+		const client = fakeClient(items, [replacement]);
+
+		const plan = await buildPlaylistPlan(client, 'pl1', 'me', 'US');
+		expect(plan.relinks).toHaveLength(6);
+
+		// User approves all 6 replacements; web app applies with onlyApproved.
+		const approvedUris = new Set(['spotify:track:real']);
+		const uris = buildFinalUris(plan, { onlyApproved: true, approvedUris });
+
+		// Expect all 10 positions: 4 originals preserved + 6 replacements.
+		expect(uris).toHaveLength(10);
+		for (let i = 0; i < 4; i++) {
+			expect(uris).toContain(`spotify:track:ok${i}`);
+		}
 	});
 });
 
